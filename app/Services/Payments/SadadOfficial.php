@@ -77,6 +77,21 @@ class SadadOfficial extends BaseSadad
             Log::warning('Sadad config suspicious: TerminalId equals MerchantId (likely the old swapped-label form was used)');
         }
 
+        // Task 98 — گارد جابجایی پذیرنده/ترمینال: در سداد، شماره پذیرنده همیشه بلندتر
+        // از شماره ترمینال است (پذیرندهٔ ملی ۱۵ رقم، ترمینال ۸ رقم). فرم قدیمی پنل مقدارها
+        // را برعکس ذخیره می‌کرد و بانک فقط خطای عمومی -۱ می‌داد؛ اینجا خودکار اصلاح و
+        // هشدار ثبت می‌شود تا اپراتور مقدارها را در پنل هم اصلاح کند.
+        if (ctype_digit($terminalId) && ctype_digit($merchantId)
+            && mb_strlen($terminalId) > mb_strlen($merchantId)) {
+            [$terminalId, $merchantId] = [$merchantId, $terminalId];
+
+            Log::warning('Sadad credentials swapped — auto-corrected (merchant must be the longer number)', [
+                'terminal_id_tail' => mb_substr($terminalId, -4),
+                'merchant_id_tail' => mb_substr($merchantId, -4),
+                'fix_hint' => 'در پنل مدیریت → درگاه‌ها → سداد، مقادیر را یک بار ذخیره کنید تا اصلاح شود (برچسب‌ها اصلاح شده‌اند)',
+            ]);
+        }
+
         // ۲) امضا دقیقاً مطابق نمونهٔ رسمی: encrypt_pkcs7("TerminalId;OrderId;Amount")
         $orderId = crc32($this->invoice->getUuid());
         $amount = $this->convertAmountToRial($this->invoice->getAmount());
@@ -348,6 +363,7 @@ class SadadOfficial extends BaseSadad
     {
         $translations = [
             '0' => 'تراکنش با موفقیت انجام شد',
+            '-1' => 'خطای عمومی سداد — معمولاً یعنی شماره پذیرنده/شماره ترمینال/کلید ترمینال با هم مطابقت ندارند یا IP سرور در پنل پذیرنده ثبت نشده است',
             '3' => 'پذیرنده کارت فعال نیست؛ لطفاً با بخش امور پذیرندگان تماس حاصل فرمایید',
             '23' => 'پذیرنده کارت نا معتبر؛ لطفاً با بخش امور پذیرندگان تماس حاصل فرمایید',
             '58' => 'انجام تراکنش مربوطه توسط پایانهٔ انجام‌دهنده مجاز نمی‌باشد',

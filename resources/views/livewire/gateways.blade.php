@@ -187,10 +187,18 @@
                                             @if(($field['type'] ?? 'text') === 'textarea')
                                                 <x-field wire:key="gw-{{ $gw['id'] }}-f-{{ $field['name'] }}" :label="$field['label']" required>
                                                     <x-textarea wire:model="gateways.{{ $index }}.configs.{{ $field['name'] }}" rows="3" dir="ltr" class="font-mono" />
+                                                    @if (! empty($field['hint']))
+                                                        {{-- Task 98: hint راهنما برای فیلدهای حساس (مثل سداد) --}}
+                                                        <small class="mt-1 block text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $field['hint'] }}</small>
+                                                    @endif
                                                 </x-field>
                                             @else
                                                 <x-field wire:key="gw-{{ $gw['id'] }}-f-{{ $field['name'] }}" :label="$field['label']" required>
                                                     <x-input wire:model="gateways.{{ $index }}.configs.{{ $field['name'] }}" dir="ltr" class="font-mono" />
+                                                    @if (! empty($field['hint']))
+                                                        {{-- Task 98: hint راهنما برای فیلدهای حساس (مثل سداد) --}}
+                                                        <small class="mt-1 block text-xs leading-5 text-zinc-500 dark:text-zinc-400">{{ $field['hint'] }}</small>
+                                                    @endif
                                                 </x-field>
                                             @endif
                                         @endforeach

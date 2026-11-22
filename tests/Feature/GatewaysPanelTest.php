@@ -270,6 +270,63 @@ class GatewaysPanelTest extends TestCase
     }
 
     /* -------------------------------------------------------------- */
+    /*  Task 98 — فرم سداد: برچسب درست + خوددرمانی جابجایی */
+    /* -------------------------------------------------------------- */
+
+    public function test_sadad_schema_binds_labels_correctly(): void
+    {
+        $fields = collect(Gateways::schema()['sadad']['fields'])->pluck('label', 'name')->all();
+
+        // برچسب هر فیلد باید دقیقاً واژگان اطلاعیهٔ بانک ملی باشد (فرم قدیمی جابجا بود)
+        $this->assertSame('شماره پذیرنده', $fields['merchantId']);
+        $this->assertSame('شماره ترمینال', $fields['terminalId']);
+        $this->assertSame('کلید ترمینال', $fields['key']);
+
+        // hint هر فیلد هم باید موجود باشد تا اپراتور اشتباه نکند
+        $hints = collect(Gateways::schema()['sadad']['fields'])->pluck('hint', 'name')->all();
+
+        $this->assertStringContainsString('000000140352535', $hints['merchantId']);
+        $this->assertStringContainsString('24121342', $hints['terminalId']);
+        $this->assertNotEmpty($hints['key']);
+    }
+
+    public function test_sadad_save_heals_swapped_credentials(): void
+    {
+        $this->actingAs($this->admin);
+
+        $component = Livewire::test(Gateways::class);
+
+        $index = collect($component->instance()->gateways)
+            ->map(fn (array $gw) => $gw['key'])
+            ->flip()
+            ->get('sadad');
+
+        $this->assertNotNull($index);
+
+        // وضعیت واقعی تولید: پذیرنده در فیلد ترمینال و ترمینال در فیلد پذیرنده
+        $component
+            ->set("gateways.{$index}.configs.terminalId", '000000140352535')
+            ->set("gateways.{$index}.configs.merchantId", '24121342')
+            ->set("gateways.{$index}.configs.key", 'SWAPPED-STATE-KEY')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->assertDispatched('toast', type: 'warning');
+
+        // بعد از ذخیره باید خودکار اصلاح شده باشد
+        $model = Gateway::where('key', 'sadad')->first();
+
+        $this->assertSame('000000140352535', $model->config('merchantId'), 'شماره پذیرنده باید در فیلد درست ذخیره شود');
+        $this->assertSame('24121342', $model->config('terminalId'), 'شماره ترمینال باید در فیلد درست ذخیره شود');
+        $this->assertSame('SWAPPED-STATE-KEY', $model->config('key'));
+
+        // پیکربندی تزریق‌شده به درایور هم باید اصلاح‌شده باشد
+        $this->assertSame(
+            ['key' => 'SWAPPED-STATE-KEY', 'merchantId' => '000000140352535', 'terminalId' => '24121342'],
+            get_gateway_configs('sadad')
+        );
+    }
+
+    /* -------------------------------------------------------------- */
     /*  چیدمان فهرست عمودی */
     /* -------------------------------------------------------------- */
 

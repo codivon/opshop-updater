@@ -309,6 +309,96 @@ class SadadDriverTest extends TestCase
         }
     }
 
+    public function test_purchase_auto_corrects_swapped_credentials(): void
+    {
+        // Task 98 — وضعیت واقعی تولید: فرم قدیمی پنل شماره پذیرنده را در terminalId و
+        // شماره ترمینال را در merchantId ذخیره کرده بود → بانک خطای عمومی -۱ می‌داد.
+        // درایور باید خودش جابجایی را تشخیص دهد، اصلاح کند و هشدار ثبت کند.
+        Log::shouldReceive('warning')->once()->withArgs(function (string $channel, array $ctx) {
+            return str_contains($channel, 'swapped')
+                && ($ctx['terminal_id_tail'] ?? null) === '1342'
+                && ($ctx['merchant_id_tail'] ?? null) === '2535';
+        });
+        Log::shouldReceive('info')->once();
+
+        $handler = new MockHandler([
+            new Response(200, [], json_encode(['ResCode' => '0', 'Token' => 'TOKEN-SWAP-FIX'])),
+        ]);
+
+        $invoice = new Invoice;
+        $invoice->amount(5000);
+
+        $driver = new SadadOfficial(
+            $invoice,
+            $this->settings([
+                'terminalId' => '000000140352535', // اشتباه: شماره پذیرنده در فیلد ترمینال
+                'merchantId' => '24121342',        // اشتباه: شماره ترمینال در فیلد پذیرنده
+            ]),
+            new Client(['handler' => HandlerStack::create($handler)])
+        );
+
+        $this->assertSame('TOKEN-SWAP-FIX', $driver->purchase());
+
+        $payload = json_decode($handler->getLastRequest()->getBody()->getContents(), true);
+
+        $this->assertSame('24121342', $payload['TerminalId'], 'شماره ترمینال باید خودکار اصلاح شده باشد');
+        $this->assertSame('000000140352535', $payload['MerchantId'], 'شماره پذیرنده باید خودکار اصلاح شده باشد');
+        $this->assertSame(
+            "24121342;{$payload['OrderId']};50000",
+            $this->decryptSign($payload['SignData']),
+            'امضا باید با ترمینالِ اصلاح‌شده ساخته شود'
+        );
+    }
+
+    public function test_purchase_correct_credentials_are_not_touched(): void
+    {
+        // پیکربندی درست (پذیرنده بلندتر از ترمینال) نباید دستکاری یا هشدار جابجایی بگیرد
+        Log::shouldReceive('warning')->never();
+        Log::shouldReceive('info')->once();
+
+        $handler = new MockHandler([
+            new Response(200, [], json_encode(['ResCode' => '0', 'Token' => 'TOKEN-OK'])),
+        ]);
+
+        $invoice = new Invoice;
+        $invoice->amount(5000);
+
+        $driver = new SadadOfficial($invoice, $this->settings(), new Client(['handler' => HandlerStack::create($handler)]));
+
+        $this->assertSame('TOKEN-OK', $driver->purchase());
+
+        $payload = json_decode($handler->getLastRequest()->getBody()->getContents(), true);
+
+        $this->assertSame('24121342', $payload['TerminalId']);
+        $this->assertSame('000000140352535', $payload['MerchantId']);
+    }
+
+    public function test_purchase_rejected_minus_one_has_actionable_meaning(): void
+    {
+        // کد -۱ (خطای عمومی سداد) باید معنیِ راهنما داشته باشد، نه «ناشناخته»
+        Log::shouldReceive('error')->once()->withArgs(function (string $channel, array $ctx) {
+            return str_contains($channel, 'rejected')
+                && ($ctx['res_code'] ?? null) === -1;
+        });
+
+        $handler = new MockHandler([
+            new Response(200, [], json_encode(['ResCode' => -1, 'Description' => 'عملیات ناموفق بود'])),
+        ]);
+
+        $invoice = new Invoice;
+        $invoice->amount(1000);
+
+        $driver = new SadadOfficial($invoice, $this->settings(), new Client(['handler' => HandlerStack::create($handler)]));
+
+        try {
+            $driver->purchase();
+            $this->fail('PurchaseFailedException expected');
+        } catch (PurchaseFailedException $e) {
+            $this->assertStringContainsString('-1', $e->getMessage());
+            $this->assertStringContainsString('مطابقت ندارند', $e->getMessage());
+        }
+    }
+
     private function mockClient(): Client
     {
         // کلاینت که هرگز نباید صدا بزند (مسیرها قبل از HTTP گارد می‌شوند)

@@ -75,7 +75,13 @@ class Gateways extends Component
                 'is_active' => (bool) $gateway['is_active'],
             ]);
 
-            foreach ($gateway['configs'] as $key => $value) {
+            // Task 98 — خوددرمانی سداد: اگر فرم قدیمی مقدار پذیرنده/ترمینال را برعکس
+            // ذخیره کرده باشد، همین‌جا قبل از نوشتن در دیتابیس اصلاح می‌شود
+            $configs = ($gateway['key'] ?? '') === 'sadad'
+                ? $this->normalizeSadadConfigs($gateway['configs'])
+                : $gateway['configs'];
+
+            foreach ($configs as $key => $value) {
                 $model->configs()->updateOrCreate(
                     ['key' => $key],
                     ['value' => (string) $value]
@@ -91,6 +97,29 @@ class Gateways extends Component
         $this->loadGateways(ensure: false);
 
         $this->toast('تنظیمات درگاه‌های پرداخت با موفقیت ذخیره شد.');
+    }
+
+    /**
+     * Task 98 — اصلاح خودکار مقدارهای جابجای سداد (اثر برچسب‌های فرم قدیمی).
+     * شماره پذیرندهٔ سداد همیشه بلندتر از شماره ترمینال است؛ اگر برعکس ذخیره شده
+     * باشد اینجا جابجا می‌شود تا بانک دیگر خطای عمومی -۱ ندهد.
+     */
+    private function normalizeSadadConfigs(array $configs): array
+    {
+        $merchantId = trim((string) ($configs['merchantId'] ?? ''));
+        $terminalId = trim((string) ($configs['terminalId'] ?? ''));
+
+        if ($merchantId === '' || $terminalId === ''
+            || ! ctype_digit($merchantId) || ! ctype_digit($terminalId)
+            || mb_strlen($terminalId) <= mb_strlen($merchantId)) {
+            return $configs;
+        }
+
+        [$configs['terminalId'], $configs['merchantId']] = [$merchantId, $terminalId];
+
+        $this->toast('مقدارهای درگاه سداد جابجا ذخیره شده بودند (شماره پذیرنده جای شماره ترمینال) — هنگام ذخیره اصلاح شد.', 'warning');
+
+        return $configs;
     }
 
     /* ---------------------------------------------------------------- */
@@ -221,9 +250,13 @@ class Gateways extends Component
                 ['name' => 'terminalId', 'label' => 'کد پذیرنده', 'type' => 'text'],
             ]],
             'sadad' => ['label' => 'درگاه سداد (بانک ملی)', 'fields' => [
-                ['name' => 'terminalId', 'label' => 'شماره پذیرنده', 'type' => 'text'],
-                ['name' => 'merchantId', 'label' => 'کد پذیرنده', 'type' => 'text'],
-                ['name' => 'key', 'label' => 'کلید تراکنش', 'type' => 'text'],
+                // Task 98: برچسب‌های این فرم هنوز جابجا بود (Task 97 فقط ویوی قدیمی
+                // تنظیمات را اصلاح کرده بود) → شماره پذیرنده در فیلد terminalId ذخیره
+                // می‌شد و بانک خطای عمومی -۱ می‌داد. حالا دقیقاً مطابق واژگان اطلاعیهٔ
+                // بانک ملی برچسب‌گذاری شده + hint برای هر فیلد.
+                ['name' => 'merchantId', 'label' => 'شماره پذیرنده', 'type' => 'text', 'hint' => '«شماره پذیرنده» در اطلاعیهٔ بانک ملی — عدد بلندتر (۱۵ رقم با صفرهای ابتدایی، مثل 000000140352535)'],
+                ['name' => 'terminalId', 'label' => 'شماره ترمینال', 'type' => 'text', 'hint' => '«شماره ترمینال» در اطلاعیهٔ بانک — عدد کوتاه‌تر (۸ رقم، مثل 24121342)'],
+                ['name' => 'key', 'label' => 'کلید ترمینال', 'type' => 'text', 'hint' => '«کلید ترمینال» در اطلاعیهٔ بانک — رشتهٔ base64 (همان کلید تراکنش)'],
             ]],
             'parsian' => ['label' => 'درگاه بانک پارسیان', 'fields' => [
                 ['name' => 'merchantId', 'label' => 'کد پذیرنده (مرچنت)', 'type' => 'text'],
