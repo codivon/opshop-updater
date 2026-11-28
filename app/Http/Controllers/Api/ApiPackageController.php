@@ -276,6 +276,34 @@ class ApiPackageController extends Controller
                 return response()->json(['error' => 'طرح قیمت‌گذاری نامعتبر است.'], 422);
             }
 
+            // ⭐ نصب مجدد با طرح رایگان (idempotent) — رفع «نمی‌توانم پکیجی که با
+            // طرح آغازین نصب کرده بودم را پاک و دوباره نصب کنم»: اگر مشتری برای
+            // این پکیج لایسنسِ فعال دارد و طرحِ درخواستی رایگان است، همان لایسنس
+            // فعال با توکن دانلودِ تازه برگردانده می‌شود — نه ردِ ۴۲۲ گارد خرید
+            // مجدد. گاردهای ضدخریدِ تکراری (RenewalService / طرح یک‌بارمصرف) برای
+            // جلوگیری از «پرداختِ تکراری»اند؛ در طرح رایگان پولی در میان نیست و
+            // بلاک‌کردنِ نصب مجدد فقط تجربهٔ کاربر را می‌شکند (حذف + نصب دوباره).
+            if ($package->is_free || $plan->final_price <= 0) {
+                $activeLicense = $this->authService->getActiveLicense($customer, $slug);
+
+                if ($activeLicense) {
+                    $latestVersion = $package->latestVersion()->first();
+
+                    if (! $latestVersion) {
+                        return response()->json(['error' => 'نسخه فعالی برای این پکیج وجود ندارد.'], 422);
+                    }
+
+                    return response()->json([
+                        'is_free' => true,
+                        'license_key' => $activeLicense->license_key,
+                        'expires_at' => $activeLicense->expires_at?->toDateTimeString(),
+                        'days_remaining' => $activeLicense->days_remaining,
+                        'download_token' => $this->createDownloadToken($activeLicense, $latestVersion, $customer),
+                        'message' => 'این پکیج با اعتبار فعالِ شما در اختیارتان است؛ نصب بدون پرداخت انجام می‌شود.',
+                    ]);
+                }
+            }
+
             // جلوگیری از خرید مجدد طرح‌های یک‌بار مصرف
             if ($plan->is_one_time && $plan->hasCustomerUsed($customer->id)) {
                 return response()->json([
