@@ -75,20 +75,21 @@
 
                     {{-- body --}}
                     <div class="flex flex-1 flex-col gap-3 p-4">
-                        {{-- Task 100 — عنوان قالب همیشه یک خط (truncate) + نشان‌ها بدون شکستن چیدمان --}}
-                        <div class="flex items-center justify-between gap-2">
-                            <a href="{{ route('admin.templates.show', $template) }}" wire:navigate
-                               class="min-w-0 flex-1 truncate text-base font-bold text-zinc-900 transition-colors hover:text-brand-600 dark:text-zinc-50">
-                                {{ $template->name }}
-                            </a>
+                        {{-- Task 101 — نشان‌ها در سطر اول؛ عنوان قالب بعد از نشان‌ها و در یک سطر کامل (بدون له‌شدن بین نشان‌ها) --}}
+                        <div class="flex flex-wrap items-center gap-2">
                             @if($template->project)
                                 {{-- Task 94 — پروژهٔ قالب ---}}
-                                <span class="shrink-0"><x-badge variant="neutral" icon="box" :title="$template->project->name">{{ \Illuminate\Support\Str::limit($template->project->name, 18) }}</x-badge></span>
+                                <x-badge variant="neutral" icon="box" :title="$template->project->name">{{ \Illuminate\Support\Str::limit($template->project->name, 18) }}</x-badge>
                             @endif
                             @if($template->category)
-                                <span class="shrink-0"><x-badge variant="primary">{{ $template->category->name }}</x-badge></span>
+                                <x-badge variant="primary">{{ $template->category->name }}</x-badge>
                             @endif
                         </div>
+                        <a href="{{ route('admin.templates.show', $template) }}" wire:navigate
+                           class="block w-full truncate text-base font-bold text-zinc-900 transition-colors hover:text-brand-600 dark:text-zinc-50"
+                           title="{{ $template->name }}">
+                            {{ $template->name }}
+                        </a>
 
                         @if($template->short_description)
                             <p class="line-clamp-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">
