@@ -39,7 +39,7 @@ class Template extends Model
 
     protected $fillable = [
         'category_id', 'project_id', 'name', 'slug', 'short_description', 'description',
-        'thumbnail', 'price', 'discount', 'exclusive_price', 'exclusive_discount',
+        'thumbnail', 'demo_url', 'price', 'discount', 'exclusive_price', 'exclusive_discount',
         'exclusive_note', 'exclusive_buyer_label', 'is_free', 'status', 'sort_order',
         'meta_title', 'meta_description',
     ];

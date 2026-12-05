@@ -125,7 +125,7 @@ class Show extends Component
             'name', 'slug', 'short_description', 'description',
             'price', 'discount', 'exclusive_price', 'exclusive_discount',
             'exclusive_note', 'is_free', 'status', 'sort_order',
-            'meta_title', 'meta_description',
+            'meta_title', 'meta_description', 'demo_url',
         ]);
         $this->form['category_id'] = (string) ($this->template->category_id ?? '');
         // Task 94 — پروژهٔ قالب (اجباری مثل فرم پکیج‌ها)
@@ -159,6 +159,9 @@ class Show extends Component
             'form.meta_title' => ['nullable', 'string', 'max:200'],
             'form.meta_description' => ['nullable', 'string', 'max:500'],
 
+            // Task 100 — آدرس دموی قالب
+            'form.demo_url' => ['nullable', 'url', 'max:500'],
+
             'thumbnailFile' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:3072'],
             'newImages' => ['nullable', 'array', 'max:10'],
             'newImages.*' => ['image', 'mimes:jpg,jpeg,png,webp,gif', 'max:3072'],
@@ -184,6 +187,8 @@ class Show extends Component
         $form['exclusive_note'] = ($form['exclusive_note'] ?? '') ?: null;
         $form['meta_title'] = ($form['meta_title'] ?? '') ?: null;
         $form['meta_description'] = ($form['meta_description'] ?? '') ?: null;
+        // Task 100 — آدرس دمو (خالی = بدون دکمهٔ پیش‌نمایش)
+        $form['demo_url'] = trim((string) ($form['demo_url'] ?? '')) ?: null;
         $form['sort_order'] = (int) ($form['sort_order'] ?? 0);
         $form['category_id'] = filled($form['category_id'] ?? '') ? (int) $form['category_id'] : null;
         // Task 94 — پروژهٔ قالب (اجباری)

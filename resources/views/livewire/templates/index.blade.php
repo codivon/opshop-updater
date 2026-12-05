@@ -75,17 +75,18 @@
 
                     {{-- body --}}
                     <div class="flex flex-1 flex-col gap-3 p-4">
-                        <div class="flex items-start justify-between gap-2">
+                        {{-- Task 100 — عنوان قالب همیشه یک خط (truncate) + نشان‌ها بدون شکستن چیدمان --}}
+                        <div class="flex items-center justify-between gap-2">
                             <a href="{{ route('admin.templates.show', $template) }}" wire:navigate
-                               class="text-base font-bold text-zinc-900 transition-colors hover:text-brand-600 dark:text-zinc-50">
+                               class="min-w-0 flex-1 truncate text-base font-bold text-zinc-900 transition-colors hover:text-brand-600 dark:text-zinc-50">
                                 {{ $template->name }}
                             </a>
                             @if($template->project)
                                 {{-- Task 94 — پروژهٔ قالب ---}}
-                                <x-badge variant="neutral" icon="box" :title="$template->project->name">{{ \Illuminate\Support\Str::limit($template->project->name, 18) }}</x-badge>
+                                <span class="shrink-0"><x-badge variant="neutral" icon="box" :title="$template->project->name">{{ \Illuminate\Support\Str::limit($template->project->name, 18) }}</x-badge></span>
                             @endif
                             @if($template->category)
-                                <x-badge variant="primary">{{ $template->category->name }}</x-badge>
+                                <span class="shrink-0"><x-badge variant="primary">{{ $template->category->name }}</x-badge></span>
                             @endif
                         </div>
 
@@ -200,6 +201,10 @@
                         \App\Models\Template::STATUS_DRAFT    => 'پیش‌نویس',
                         \App\Models\Template::STATUS_ARCHIVED => 'آرشیو',
                     ]" />
+                </x-field>
+                {{-- Task 100 — آدرس دموی قالب (پیش‌نمایش آنلاین) ---}}
+                <x-field label="آدرس دمو (پیش‌نمایش آنلاین)" for="form.demo_url" hint="اختیاری — اگر پر شود در صفحهٔ فروشگاه دکمهٔ «پیش‌نمایش آنلاین» نمایش داده می‌شود">
+                    <x-input id="form.demo_url" wire:model="form.demo_url" type="url" dir="ltr" class="text-start" placeholder="https://demo.example.com/vitrin" />
                 </x-field>
             </div>
 

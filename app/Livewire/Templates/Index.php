@@ -59,6 +59,10 @@ class Index extends Component
         'is_free' => false,
         'status' => Template::STATUS_DRAFT,
         'sort_order' => 0,
+        'meta_title' => '',
+        'meta_description' => '',
+        // Task 100 — آدرس دموی قالب (پیش‌نمایش آنلاین)
+        'demo_url' => '',
     ];
 
     protected function rules(): array
@@ -83,6 +87,9 @@ class Index extends Component
             // سئوی اختصاصی قالب (Task 82)
             'form.meta_title' => ['nullable', 'string', 'max:200'],
             'form.meta_description' => ['nullable', 'string', 'max:500'],
+
+            // Task 100 — آدرس دموی قالب
+            'form.demo_url' => ['nullable', 'url', 'max:500'],
             'thumbnailFile' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:3072'],
         ];
     }
@@ -94,6 +101,7 @@ class Index extends Component
         'form.project_id.exists' => 'پروژهٔ انتخاب‌شده معتبر نیست.',
         'thumbnailFile.image' => 'فایل تصویر شاخص معتبر نیست.',
         'thumbnailFile.max' => 'حجم تصویر شاخص حداکثر ۳ مگابایت.',
+        'form.demo_url.url' => 'آدرس دمو معتبر نیست — یک لینک کامل مثل https://demo.example.com وارد کنید.',
     ];
 
     public function updatingSearch(): void
@@ -145,6 +153,7 @@ class Index extends Component
             'sort_order' => 0,
             'meta_title' => '',
             'meta_description' => '',
+            'demo_url' => '',
         ];
         $this->thumbNonce++;
         $this->showModal = true;
@@ -176,6 +185,7 @@ class Index extends Component
             'sort_order' => $template->sort_order,
             'meta_title' => (string) $template->meta_title,
             'meta_description' => (string) $template->meta_description,
+            'demo_url' => (string) ($template->demo_url ?? ''),
         ];
         $this->thumbNonce++;
         $this->showModal = true;
@@ -203,6 +213,8 @@ class Index extends Component
             'sort_order' => (int) ($data['form']['sort_order'] ?? 0),
             'meta_title' => $data['form']['meta_title'] ?: null,
             'meta_description' => $data['form']['meta_description'] ?: null,
+            // Task 100 — آدرس دمو (خالی = بدون دکمهٔ پیش‌نمایش)
+            'demo_url' => trim((string) ($data['form']['demo_url'] ?? '')) ?: null,
         ];
 
         // قالب رایگان قیمت ندارد

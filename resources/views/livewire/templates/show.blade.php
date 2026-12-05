@@ -655,6 +655,10 @@
                 <x-field label="ترتیب نمایش" for="eform.sort_order">
                     <x-input id="eform.sort_order" type="number" min="0" wire:model="form.sort_order" />
                 </x-field>
+                {{-- Task 100 — آدرس دموی قالب (پیش‌نمایش آنلاین) --}}
+                <x-field label="آدرس دمو (پیش‌نمایش)" for="eform.demo_url" hint="اختیاری — دکمهٔ «پیش‌نمایش آنلاین» در صفحهٔ فروشگاه">
+                    <x-input id="eform.demo_url" wire:model="form.demo_url" type="url" dir="ltr" class="text-start" placeholder="https://demo.example.com" />
+                </x-field>
             </div>
 
             <x-field label="توضیح کوتاه" for="eform.short_description">
