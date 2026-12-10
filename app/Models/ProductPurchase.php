@@ -26,7 +26,7 @@ class ProductPurchase extends Model
     ];
 
     protected $fillable = [
-        'product_id', 'version_id', 'transaction_id', 'discount_code_id',
+        'product_id', 'customer_id', 'version_id', 'transaction_id', 'discount_code_id',
         'original_amount', 'amount', 'discount_amount', 'gateway',
         'payment_url', 'callback_url', 'status', 'paid_at', 'meta',
         'access_token',
@@ -48,6 +48,12 @@ class ProductPurchase extends Model
     public function version(): BelongsTo
     {
         return $this->belongsTo(ProductVersion::class);
+    }
+
+    /** Task 102 — مشتری خریدار (خرید بدون ثبت‌نام = null) */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     public function discountCode(): BelongsTo

@@ -257,7 +257,7 @@
                     <div class="flex items-center gap-3">
                         <div class="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl">
                             @if($purchase->package->thumbnail_url && $purchase->package->thumbnail_url !== asset('images/package-default.png'))
-                                <img src="{{ $purchase->package->thumbnail_url }}" alt="{{ $purchase->package->name }}" class="size-full object-cover" />
+                                <img src="{{ $purchase->package->thumbnail_url }}" alt="{{ $purchase->package->name ?: 'تصویر پکیج' }}" width="128" height="128" loading="lazy" decoding="async" class="size-full object-cover" />
                             @else
                                 <div class="shop-thumb flex size-full items-center justify-center">
                                     <x-icon name="package" class="size-6 text-white/80" />

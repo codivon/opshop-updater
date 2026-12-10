@@ -34,6 +34,23 @@
         window.initDarkMode && window.initDarkMode();
     </script>
 
+    {{-- ============ Google Analytics (Task 102 — از پنل سئو) ============
+         یا شناسهٔ اندازه‌گیری (G-/GTM-) که تگ آن اینجا ساخته می‌شود،
+         یا snippet کامل <script> که کاربر از پنل گوگل کپی کرده — هر دو پشتیبانی می‌شوند. --}}
+    @php($gaTag = \App\Support\Seo::str('seo_google_analytics'))
+    @if($gaTag !== '')
+        @if(str_contains($gaTag, '<script'))
+            {!! $gaTag !!}
+        @elseif(preg_match('/^(G|GTM)-[A-Za-z0-9\-]+$/i', $gaTag))
+            @if(str_starts_with(mb_strtoupper($gaTag), 'GTM-'))
+                <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src='https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);})(window,document,'script','dataLayer','{{ $gaTag }}');</script>
+            @else
+                <script async src="https://www.googletagmanager.com/gtag/js?id={{ $gaTag }}"></script>
+                <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','{{ $gaTag }}');</script>
+            @endif
+        @endif
+    @endif
+
     {{--
         Storefront-only styles: گرادیان‌های اختصاصی فروشگاه.
         (تمام utilityهای Tailwind استفاده‌شده در این لایوت/صفحات فروشگاه در باندل CSS موجودند؛
@@ -235,6 +252,8 @@
                                class="rounded-xl p-2 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
                                title="{{ $social['title'] }}" aria-label="{{ $social['title'] }}">
                                 <x-icon name="{{ $social['icon'] }}" class="size-4.5" />
+                                {{-- Task 102 — لینک بدون متن: متن پنهان برای اسکرین‌ریدر و خزنده --}}
+                                <span class="sr-only">{{ $social['title'] ?: 'شبکهٔ اجتماعی' }}</span>
                             </a>
                         @endforeach
                     </div>

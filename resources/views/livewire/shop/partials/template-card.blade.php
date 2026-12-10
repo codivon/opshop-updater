@@ -4,7 +4,8 @@
 
     {{-- thumbnail --}}
     <div class="relative aspect-video overflow-hidden bg-zinc-100 dark:bg-zinc-800">
-        <img src="{{ $template->thumbnail_url }}" alt="{{ $template->name }}"
+        <img src="{{ $template->thumbnail_url }}" alt="{{ $template->name ?: 'تصویر قالب' }}"
+             width="1280" height="720" loading="lazy" decoding="async"
              class="size-full object-cover transition-transform duration-300 group-hover:scale-110"
              onerror="this.style.display='none';this.parentElement.classList.add('shop-thumb')">
         @if(!$template->thumbnail)

@@ -134,10 +134,17 @@ class ProductShow extends Component
     }
 
     /* ================================================================
-     *  خرید (مهمان — بدون هیچ اطلاعات)
+     *  خرید — Task 102: فقط با ثبت‌نام/لاگین مشتری
      * ================================================================ */
     public function buy(PaymentService $paymentService, DiscountService $discountService): void
     {
+        // ---- Task 102 — گات احراز هویت: خرید پروژه فقط با حساب مشتری (ثبت‌نام یا لاگین) ----
+        if (! auth('customer')->check()) {
+            $this->redirect(route('shop.login', ['redirect' => url()->current()]), navigate: true);
+
+            return;
+        }
+
         // ---- نسخه ----
         $latestVersion = $this->product->latestVersion()->first();
 
@@ -177,6 +184,8 @@ class ProductShow extends Component
         if ($this->product->is_effectively_free || $finalPrice <= 0) {
             $purchase = ProductPurchase::create([
                 'product_id' => $this->product->id,
+                // Task 102 — خرید به مشتری واردشده وصل می‌شود (نمایش در «پروژه‌های من» پنل مشتری)
+                'customer_id' => auth('customer')->id(),
                 'version_id' => $latestVersion->id,
                 'discount_code_id' => $coupon?->id,
                 'original_amount' => $this->product->final_price,
@@ -218,6 +227,8 @@ class ProductShow extends Component
 
         $purchase = ProductPurchase::create([
             'product_id' => $this->product->id,
+            // Task 102 — خرید به مشتری واردشده وصل می‌شود (نمایش در «پروژه‌های من» پنل مشتری)
+            'customer_id' => auth('customer')->id(),
             'version_id' => $latestVersion->id,
             'discount_code_id' => $coupon?->id,
             'callback_url' => route('payment.callback'),

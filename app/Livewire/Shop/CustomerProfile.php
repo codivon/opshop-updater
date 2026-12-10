@@ -7,8 +7,10 @@ use App\Models\Customer;
 use App\Models\Package;
 use App\Models\PackageLicense;
 use App\Models\PackagePurchase;
+use App\Models\ProductPurchase;
 use App\Models\Subscription;
 use App\Models\SubscriptionOrder;
+use App\Models\TemplatePurchase;
 use App\Models\Ticket;
 use App\Models\TicketReply;
 use App\Services\LicenseSigningKeyService;
@@ -40,8 +42,10 @@ class CustomerProfile extends Component
 {
     use WithPagination, WithToasts;
 
-    /** تب فعال: purchases | subscriptions | licenses | tickets | info */
-    public string $tab = 'purchases';
+    /**
+     * تب فعال — Task 102: داشبورد اولین منو است + بخش‌های «پروژه‌های من» و «قالب‌های من».
+     */
+    public string $tab = 'dashboard';
 
     /* ---- فیلتر بخش لایسنس‌ها ---- */
     public string $licenseSearch = '';
@@ -69,7 +73,7 @@ class CustomerProfile extends Component
 
     public string $replyBody = '';
 
-    protected const TABS = ['purchases', 'subscriptions', 'licenses', 'tickets', 'info'];
+    protected const TABS = ['dashboard', 'projects', 'templates', 'purchases', 'subscriptions', 'licenses', 'tickets', 'info'];
 
     public function mount(): void
     {
@@ -89,7 +93,7 @@ class CustomerProfile extends Component
         ];
 
         if (! in_array($this->tab, self::TABS, true)) {
-            $this->tab = 'purchases';
+            $this->tab = 'dashboard';
         }
     }
 
@@ -103,7 +107,7 @@ class CustomerProfile extends Component
 
     public function switchTab(string $tab): void
     {
-        $this->tab = in_array($tab, self::TABS, true) ? $tab : 'purchases';
+        $this->tab = in_array($tab, self::TABS, true) ? $tab : 'dashboard';
     }
 
     public function updatedLicenseSearch(): void
@@ -312,6 +316,94 @@ class CustomerProfile extends Component
         unset($this->myTickets);
 
         $this->toast('تیکت بسته شد. برای موضوع جدید یک تیکت تازه بزنید.');
+    }
+
+    /* ---------------------------------------------------------------- */
+    /*  Task 102 — پروژه‌های من (خریدهای محصول) و قالب‌های من */
+    /* ---------------------------------------------------------------- */
+
+    /**
+     * خریدهای موفق پروژه (محصول) مشتری — آخرین خریدِ هر پروژه.
+     * خریدهای جدید از صفحهٔ پروژه با customer_id ثبت می‌شوند (Task 102).
+     */
+    #[Computed]
+    public function productPurchases()
+    {
+        $customer = $this->customer();
+
+        if (! $customer) {
+            return ProductPurchase::query()->whereRaw('1 = 0')->paginate(10, pageName: 'projectsPage');
+        }
+
+        $latestIds = ProductPurchase::query()
+            ->where('customer_id', $customer->id)
+            ->where('status', ProductPurchase::STATUS_PAID)
+            ->groupBy('product_id')
+            ->selectRaw('MAX(id) as id')
+            ->pluck('id');
+
+        return ProductPurchase::query()
+            ->with(['product:id,name,slug,thumbnail,is_free', 'version:id,product_id,version'])
+            ->whereIn('id', $latestIds)
+            ->orderByDesc('id')
+            ->paginate(10, pageName: 'projectsPage');
+    }
+
+    /**
+     * خریدهای موفق قالب مشتری — آخرین خریدِ هر قالب.
+     * در پنل فقط «نمایش» است؛ دانلود از پنل وجود ندارد (نصب از طریق پروژه).
+     */
+    #[Computed]
+    public function templatePurchases()
+    {
+        $customer = $this->customer();
+
+        if (! $customer) {
+            return TemplatePurchase::query()->whereRaw('1 = 0')->paginate(10, pageName: 'templatesPage');
+        }
+
+        $latestIds = TemplatePurchase::query()
+            ->where('customer_id', $customer->id)
+            ->where('status', TemplatePurchase::STATUS_PAID)
+            ->groupBy('template_id')
+            ->selectRaw('MAX(id) as id')
+            ->pluck('id');
+
+        return TemplatePurchase::query()
+            ->with(['template:id,name,slug,thumbnail,site_download_disabled,project_id', 'template.project:id,name', 'version:id,template_id,version'])
+            ->whereIn('id', $latestIds)
+            ->orderByDesc('id')
+            ->paginate(10, pageName: 'templatesPage');
+    }
+
+    /**
+     * Task 102 — دانلود پروژه خریداری‌شده از پنل مشتری:
+     * توکن یک‌بارمصرف ۱۵ دقیقه‌ای می‌سازد و مستقیم به فایل ریدایرکت می‌کند.
+     */
+    public function downloadProduct(int $purchaseId): void
+    {
+        $customer = $this->customer();
+
+        $purchase = ProductPurchase::query()
+            ->where('customer_id', $customer?->id ?? 0)
+            ->where('status', ProductPurchase::STATUS_PAID)
+            ->find($purchaseId);
+
+        if (! $purchase) {
+            $this->toast('خرید معتبر برای دانلود یافت نشد.', 'error');
+
+            return;
+        }
+
+        $token = $purchase->createDownloadToken();
+
+        if (! $token) {
+            $this->toast('فایل نسخه پروژه یافت نشد. لطفاً با پشتیبانی تماس بگیرید.', 'error');
+
+            return;
+        }
+
+        $this->redirect(route('products.download', $token->token), navigate: false);
     }
 
     /* ---------------------------------------------------------------- */
@@ -555,13 +647,24 @@ class CustomerProfile extends Component
         $customer = $this->customer();
 
         if (! $customer) {
-            return ['purchases' => 0, 'licenses' => 0, 'licenses_total' => 0, 'spent' => 0];
+            return ['purchases' => 0, 'licenses' => 0, 'licenses_total' => 0, 'spent' => 0, 'products' => 0, 'templates' => 0];
         }
 
         // Task 96 — مجموع خرید = خریدهای پکیج + خریدهای اشتراک (پرداخت‌شده)
         // گزارش کاربر: با خرید اشتراک، «مجموع خرید» صفر نشان می‌شد چون فقط پکیج‌ها شمرده می‌شدند.
         $packageSpent = (int) $customer->purchases()
             ->where('status', PackagePurchase::STATUS_PAID)
+            ->sum('amount');
+
+        // Task 102 — مجموع خرید شامل پروژه‌ها و قالب‌ها هم می‌شود
+        $productSpent = (int) ProductPurchase::query()
+            ->where('customer_id', $customer->id)
+            ->where('status', ProductPurchase::STATUS_PAID)
+            ->sum('amount');
+
+        $templateSpent = (int) TemplatePurchase::query()
+            ->where('customer_id', $customer->id)
+            ->where('status', TemplatePurchase::STATUS_PAID)
             ->sum('amount');
 
         $subscriptionSpent = (int) $customer->subscriptionOrders()
@@ -576,7 +679,18 @@ class CustomerProfile extends Component
                 ->count('package_id'),
             'licenses' => $customer->licenses()->where('status', PackageLicense::STATUS_ACTIVE)->count(),
             'licenses_total' => $customer->licenses()->count(),
-            'spent' => $packageSpent + $subscriptionSpent,
+            'spent' => $packageSpent + $productSpent + $templateSpent + $subscriptionSpent,
+            // Task 102 — تعداد پروژه‌ها و قالب‌های خریده‌شده (متمایز)
+            'products' => ProductPurchase::query()
+                ->where('customer_id', $customer->id)
+                ->where('status', ProductPurchase::STATUS_PAID)
+                ->distinct('product_id')
+                ->count('product_id'),
+            'templates' => TemplatePurchase::query()
+                ->where('customer_id', $customer->id)
+                ->where('status', TemplatePurchase::STATUS_PAID)
+                ->distinct('template_id')
+                ->count('template_id'),
         ];
     }
 

@@ -17,7 +17,8 @@
                 {{-- محصول --}}
                 <div class="flex items-center gap-4">
                     @if($purchase->product?->thumbnail)
-                        <img src="{{ $purchase->product->thumbnail_url }}" alt="{{ $purchase->product->name }}"
+                        <img src="{{ $purchase->product->thumbnail_url }}" alt="{{ $purchase->product->name ?: 'تصویر پروژه' }}"
+                             width="128" height="128" loading="lazy" decoding="async"
                              class="size-16 shrink-0 rounded-2xl object-cover ring-1 ring-zinc-200 dark:ring-zinc-700" />
                     @else
                         <div class="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-bl from-brand-100 to-teal-50 dark:from-zinc-800 dark:to-zinc-900">

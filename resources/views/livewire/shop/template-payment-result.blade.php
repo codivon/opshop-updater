@@ -9,7 +9,12 @@
                 </div>
                 <h1 class="mt-4 text-xl font-black">پرداخت با موفقیت انجام شد 🎉</h1>
                 <p class="mt-2 text-sm leading-6 text-emerald-50/90">
-                    قالب «{{ $purchase->template?->name }}» برای شما فعال شد و همین حالا قابل دانلود است.
+                    قالب «{{ $purchase->template?->name }}» برای شما فعال شد.
+                    @if($purchase->template?->site_download_disabled)
+                        نصب فقط از طریق پروژهٔ مربوطه انجام می‌شود.
+                    @else
+                        همین حالا قابل دانلود است.
+                    @endif
                 </p>
             </div>
 
@@ -17,7 +22,8 @@
                 {{-- قالب --}}
                 <div class="flex items-center gap-4">
                     @if($purchase->template?->thumbnail)
-                        <img src="{{ $purchase->template->thumbnail_url }}" alt="{{ $purchase->template->name }}"
+                        <img src="{{ $purchase->template->thumbnail_url }}" alt="{{ $purchase->template->name ?: 'تصویر قالب' }}"
+                             width="128" height="128" loading="lazy" decoding="async"
                              class="size-16 shrink-0 rounded-2xl object-cover ring-1 ring-zinc-200 dark:ring-zinc-700" />
                     @else
                         <div class="flex size-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-bl from-brand-100 to-teal-50 dark:from-zinc-800 dark:to-zinc-900">
@@ -35,17 +41,29 @@
                     </div>
                 </div>
 
-                {{-- دانلود --}}
-                <div class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
-                    <div class="flex flex-col items-center gap-3">
-                        <p class="text-xs leading-5 text-emerald-700 dark:text-emerald-300">
-                            لینک دانلود یک‌بارمصرف است و ۱۵ دقیقه اعتبار دارد؛ در صورت نیاز می‌توانید دوباره لینک جدید بگیرید.
+                {{-- دانلود — Task 102: وقتی «غیرفعال‌سازی دانلود از سایت» فعال است، به‌جای دکمهٔ دانلود پیام نصب در پروژه --}}
+                @if($purchase->template?->site_download_disabled)
+                    <div class="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-400/20">
+                        <p class="flex items-start gap-2 text-xs font-black leading-6 text-amber-800 dark:text-amber-300">
+                            <x-icon name="shield-off" class="mt-0.5 size-4 shrink-0" />
+                            {{ $purchase->template->siteDownloadBlockMessage() }}
                         </p>
-                        <x-btn wire:click="getDownload" :loading="true" size="lg" icon="download" class="w-full sm:w-auto">
-                            دانلود فایل قالب (ZIP)
-                        </x-btn>
+                        <p class="mt-1.5 ps-6 text-[11px] leading-5 text-amber-700/80 dark:text-amber-300/70">
+                            فایل قالب از سایت دانلود نمی‌شود؛ در فروشگاه‌ساز پروژهٔ خود، کد آپدیت را وارد کنید تا قالب به‌صورت خودکار نصب شود.
+                        </p>
                     </div>
-                </div>
+                @else
+                    <div class="rounded-2xl bg-emerald-50 p-4 ring-1 ring-emerald-200 dark:bg-emerald-500/10 dark:ring-emerald-500/20">
+                        <div class="flex flex-col items-center gap-3">
+                            <p class="text-xs leading-5 text-emerald-700 dark:text-emerald-300">
+                                لینک دانلود یک‌بارمصرف است و ۱۵ دقیقه اعتبار دارد؛ در صورت نیاز می‌توانید دوباره لینک جدید بگیرید.
+                            </p>
+                            <x-btn wire:click="getDownload" :loading="true" size="lg" icon="download" class="w-full sm:w-auto">
+                                دانلود فایل قالب (ZIP)
+                            </x-btn>
+                        </div>
+                    </div>
+                @endif
             </div>
         </section>
     @elseif($purchase->status === \App\Models\TemplatePurchase::STATUS_FAILED)

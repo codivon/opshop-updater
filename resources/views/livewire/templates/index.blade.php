@@ -209,6 +209,24 @@
                 </x-field>
             </div>
 
+            {{-- Task 102 — غیرفعال‌سازی دانلود از خودِ سایت (نصب فقط در پروژهٔ قالب) ---}}
+            <div class="rounded-2xl bg-zinc-50 p-4 ring-1 ring-zinc-200/70 dark:bg-zinc-800/40 dark:ring-zinc-700/60">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="flex items-center gap-2 text-sm font-black text-zinc-800 dark:text-zinc-100">
+                            <x-icon name="shield-off" class="size-4 text-rose-500" />
+                            غیرفعال‌سازی دانلود از سایت
+                        </p>
+                        <p class="mt-1.5 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
+                            با فعال کردن این گزینه، فایل قالب <span class="font-bold">فقط از طریق پروژهٔ خودش</span> (با کد آپدیت در فروشگاه‌ساز) نصب می‌شود؛
+                            دانلود مستقیم از صفحهٔ قالب و صفحهٔ نتیجهٔ خرید سایت برداشته می‌شود و به‌جای آن پیام
+                            «این قالب فقط در پروژه «{{ \App\Models\Project::find($form['project_id'] ?? null)?->name ?? '…' }}» قابل نصب است» نمایش داده می‌شود.
+                        </p>
+                    </div>
+                    <x-toggle wire:model="form.site_download_disabled" id="form.site_download_disabled" label="" />
+                </div>
+            </div>
+
             <x-field label="توضیح کوتاه" for="form.short_description" hint="حداکثر ۱۰٬۰۰۰ کاراکتر — در کارت فروشگاه نمایش داده می‌شود">
                 <x-textarea id="form.short_description" wire:model="form.short_description" rows="3" placeholder="خلاصه‌ای از قالب…" />
             </x-field>

@@ -13,7 +13,8 @@
     {{-- thumbnail --}}
     <div class="relative aspect-video overflow-hidden bg-zinc-100 dark:bg-zinc-800">
         @if($package->thumbnail_url && $package->thumbnail_url !== asset('images/package-default.png'))
-            <img src="{{ $package->thumbnail_url }}" alt="{{ $package->name }}"
+            <img src="{{ $package->thumbnail_url }}" alt="{{ $package->name ?: 'تصویر پکیج' }}"
+                 width="1280" height="720" loading="lazy" decoding="async"
                  class="size-full object-cover transition-transform duration-300 group-hover:scale-110" />
         @else
             <div class="shop-thumb flex size-full items-center justify-center transition-transform duration-300 group-hover:scale-110">

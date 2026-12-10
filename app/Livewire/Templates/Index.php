@@ -63,6 +63,8 @@ class Index extends Component
         'meta_description' => '',
         // Task 100 — آدرس دموی قالب (پیش‌نمایش آنلاین)
         'demo_url' => '',
+        // Task 102 — غیرفعال‌سازی دانلود فایل از خودِ سایت (نصب فقط در پروژهٔ قالب)
+        'site_download_disabled' => false,
     ];
 
     protected function rules(): array
@@ -90,6 +92,8 @@ class Index extends Component
 
             // Task 100 — آدرس دموی قالب
             'form.demo_url' => ['nullable', 'url', 'max:500'],
+            // Task 102 — دانلود از سایت
+            'form.site_download_disabled' => ['boolean'],
             'thumbnailFile' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp,gif', 'max:3072'],
         ];
     }
@@ -154,6 +158,7 @@ class Index extends Component
             'meta_title' => '',
             'meta_description' => '',
             'demo_url' => '',
+            'site_download_disabled' => false,
         ];
         $this->thumbNonce++;
         $this->showModal = true;
@@ -186,6 +191,7 @@ class Index extends Component
             'meta_title' => (string) $template->meta_title,
             'meta_description' => (string) $template->meta_description,
             'demo_url' => (string) ($template->demo_url ?? ''),
+            'site_download_disabled' => (bool) $template->site_download_disabled,
         ];
         $this->thumbNonce++;
         $this->showModal = true;
@@ -215,6 +221,8 @@ class Index extends Component
             'meta_description' => $data['form']['meta_description'] ?: null,
             // Task 100 — آدرس دمو (خالی = بدون دکمهٔ پیش‌نمایش)
             'demo_url' => trim((string) ($data['form']['demo_url'] ?? '')) ?: null,
+            // Task 102 — دانلود از سایت غیرفعال؟
+            'site_download_disabled' => (bool) ($data['form']['site_download_disabled'] ?? false),
         ];
 
         // قالب رایگان قیمت ندارد

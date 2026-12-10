@@ -39,7 +39,8 @@ class Template extends Model
 
     protected $fillable = [
         'category_id', 'project_id', 'name', 'slug', 'short_description', 'description',
-        'thumbnail', 'demo_url', 'price', 'discount', 'exclusive_price', 'exclusive_discount',
+        'thumbnail', 'demo_url', 'site_download_disabled', 'price', 'discount',
+        'exclusive_price', 'exclusive_discount',
         'exclusive_note', 'exclusive_buyer_label', 'is_free', 'status', 'sort_order',
         'meta_title', 'meta_description',
     ];
@@ -58,6 +59,7 @@ class Template extends Model
         'exclusive_price' => 'integer',
         'exclusive_discount' => 'integer',
         'is_free' => 'boolean',
+        'site_download_disabled' => 'boolean',
         'is_sold_exclusively' => 'boolean',
         'sold_exclusively_at' => 'datetime',
         'sort_order' => 'integer',
@@ -235,6 +237,19 @@ class Template extends Model
     public function getIsEffectivelyFreeAttribute(): bool
     {
         return $this->is_free || $this->final_price <= 0;
+    }
+
+    /**
+     * Task 102 — پیام نمایشی وقتی دانلود از سایت غیرفعال شده:
+     * «این قالب فقط در پروژهٔ «X» قابل نصب است» (X = نام پروژهٔ قالب).
+     */
+    public function siteDownloadBlockMessage(): string
+    {
+        $project = $this->project?->name;
+
+        return $project !== null && $project !== ''
+            ? "این قالب فقط در پروژه «{$project}» قابل نصب است."
+            : 'این قالب فقط از طریق پروژهٔ خود (با کد آپدیت در فروشگاه‌ساز) قابل نصب است.';
     }
 
     public function getThumbnailUrlAttribute(): ?string

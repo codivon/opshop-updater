@@ -37,6 +37,9 @@ class Seo
         'seo_verif_bing' => '',
         'seo_verif_yandex' => '',
 
+        // Task 102 — تگ Google Analytics (شناسهٔ G-/GTM- یا خود تگ script)
+        'seo_google_analytics' => '',
+
         /* ---------- سئوی اختصاصی هر صفحه (خالی = پیش‌فرض هوشمند) ---------- */
         'seo_page_home_title' => '',
         'seo_page_home_desc' => '',

@@ -27,7 +27,7 @@ class TemplatePaymentResult extends Component
         // Task 85 — امنیت: صفحهٔ نتیجهٔ پرداخت (لینک دانلود + لایسنس) فقط با توکن محرمانهٔ خرید باز می‌شود
         abort_unless($purchase->hasValidAccessToken($token), 404);
 
-        $purchase->load(['template:id,name,slug,thumbnail', 'version:id,template_id,version,file_size', 'license:id,purchase_id,license_key,status,purchase_type']);
+        $purchase->load(['template:id,name,slug,thumbnail,demo_url,site_download_disabled,project_id', 'template.project:id,name', 'version:id,template_id,version,file_size', 'license:id,purchase_id,license_key,status,purchase_type']);
 
         $this->purchase = $purchase;
     }
@@ -75,6 +75,13 @@ class TemplatePaymentResult extends Component
     {
         if (! $this->purchase->isPaid()) {
             $this->toast('ابتدا پرداخت باید با موفقیت انجام شود.', 'error');
+
+            return;
+        }
+
+        // Task 102 — گارد «غیرفعال‌سازی دانلود از سایت»: دانلود فقط از طریق پروژهٔ قالب
+        if ($this->purchase->template?->site_download_disabled) {
+            $this->toast($this->purchase->template->siteDownloadBlockMessage(), 'warning');
 
             return;
         }

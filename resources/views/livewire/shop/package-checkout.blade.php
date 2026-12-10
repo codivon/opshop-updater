@@ -107,7 +107,7 @@
                     <div class="flex items-center gap-4">
                         <div class="size-20 shrink-0 overflow-hidden rounded-2xl ring-1 ring-zinc-200/80 sm:size-24 dark:ring-zinc-700">
                             @if($purchase->package?->thumbnail_url && $purchase->package->thumbnail_url !== asset('images/package-default.png'))
-                                <img src="{{ $purchase->package->thumbnail_url }}" alt="تصویر پکیج {{ $purchase->package->name }}" class="size-full object-cover" />
+                                <img src="{{ $purchase->package->thumbnail_url }}" alt="تصویر پکیج {{ $purchase->package->name }}" width="128" height="128" loading="lazy" decoding="async" class="size-full object-cover" />
                             @else
                                 <div class="shop-thumb flex size-full items-center justify-center">
                                     <x-icon name="package" class="size-8 text-white/85" />

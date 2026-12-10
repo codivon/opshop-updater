@@ -95,6 +95,9 @@ class SeoSettings extends Component
             'form.seo_verif_bing' => $max(200),
             'form.seo_verif_yandex' => $max(200),
 
+            // Task 102 — تگ Google Analytics (شناسه یا snippet کامل)
+            'form.seo_google_analytics' => $max(1500),
+
             'form.seo_page_home_title' => $max(120),
             'form.seo_page_home_desc' => $max(500),
             'form.seo_page_packages_title' => $max(120),

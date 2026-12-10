@@ -18,6 +18,10 @@
 {{-- canonical --}}
 <link rel="canonical" href="{{ $seo['canonical'] }}">
 
+{{-- hreflang — سایت تک‌زبانهٔ فارسی (Task 102): خودارجاع + x-default تا ابزارهای سئو دیگر هشدار ندهند --}}
+<link rel="alternate" hreflang="fa-ir" href="{{ $seo['canonical'] }}">
+<link rel="alternate" hreflang="x-default" href="{{ $seo['canonical'] }}">
+
 {{-- تأیید مالکیت --}}
 @if(\App\Support\Seo::str('seo_verif_google') !== '')
     <meta name="google-site-verification" content="{{ \App\Support\Seo::str('seo_verif_google') }}">

@@ -108,6 +108,22 @@
             </div>
         </x-card>
 
+        {{-- ==================== Google Analytics (Task 102) ==================== --}}
+        <x-card title="Google Analytics" subtitle="آمار بازدید سایت با گوگل آنالیتیکس — شناسهٔ اندازه‌گیری را وارد کنید؛ تگ به‌صورت خودکار در head همهٔ صفحات فروشگاه تزریق می‌شود.">
+            <div class="space-y-4">
+                <x-field label="شناسهٔ اندازه‌گیری یا تگ کامل" for="seo_google_analytics"
+                         hint="یا فقط شناسه: G-XXXXXXXXXX برای GA4 و GTM-XXXXXXX برای Tag Manager — یا کل تگ <script> را از پنل گوگل کپی کنید و همین‌جا بچسبانید.">
+                    <x-input id="seo_google_analytics" wire:model="form.seo_google_analytics" dir="ltr"
+                             placeholder="G-XXXXXXXXXX" class="font-mono text-xs" />
+                </x-field>
+
+                <div class="rounded-xl bg-brand-50 p-4 text-xs leading-6 text-brand-800 ring-1 ring-brand-600/20 dark:bg-brand-500/10 dark:text-brand-300 dark:ring-brand-400/20">
+                    تگ با ویژگی <span class="font-mono" dir="ltr">async</span> بارگذاری می‌شود تا سرعت صفحه کم نشود؛
+                    برای برداشتن آمار، فقط فیلد را خالی کنید و ذخیره بزنید.
+                </div>
+            </div>
+        </x-card>
+
         {{-- ==================== خزنده‌های هوش مصنوعی ==================== --}}
         <x-card title="خزنده‌های هوش مصنوعی (جستجوی AI)" subtitle="برای رتبه گرفتن در پاسخ‌های هوش مصنوعی (ChatGPT، Perplexity، Claude و...) مجاز بگذارید — در robots.txt اعمال می‌شود.">
             <div class="space-y-4">

@@ -183,6 +183,15 @@ class TemplateShow extends Component
      * ================================================================ */
     public function buy(PaymentService $paymentService, DiscountService $discountService): void
     {
+        // ---- Task 102 — گارد دانلود از سایت (قالب رایگان) ----
+        // وقتی ادمین «غیرفعال‌سازی دانلود از سایت» را تیک زده، مسیرِ رایگان از سایت کلاً بسته است؛
+        // نصب فقط از طریق پروژهٔ قالب (کد آپدیت در فروشگاه‌ساز) انجام می‌شود.
+        if ($this->template->site_download_disabled && (int) $this->template->final_price <= 0) {
+            $this->toast($this->template->siteDownloadBlockMessage(), 'warning');
+
+            return;
+        }
+
         // ---- نوع خرید معتبر؟ ----
         $purchaseType = in_array($this->purchaseType, [Template::PURCHASE_NORMAL, Template::PURCHASE_EXCLUSIVE], true)
             ? $this->purchaseType
@@ -257,6 +266,8 @@ class TemplateShow extends Component
             $purchase = TemplatePurchase::create([
                 'template_id' => $this->template->id,
                 'version_id' => $latestVersion->id,
+                // Task 102 — خرید قالب به مشتری واردشده وصل می‌شود (نمایش در «قالب‌های من» پنل مشتری)
+                'customer_id' => auth('customer')->id(),
                 'discount_code_id' => $coupon?->id,
                 'original_amount' => $baseAmount,
                 'amount' => 0,
@@ -299,6 +310,8 @@ class TemplateShow extends Component
         $purchase = TemplatePurchase::create([
             'template_id' => $this->template->id,
             'version_id' => $latestVersion->id,
+            // Task 102 — خرید قالب به مشتری واردشده وصل می‌شود (نمایش در «قالب‌های من» پنل مشتری)
+            'customer_id' => auth('customer')->id(),
             'discount_code_id' => $coupon?->id,
             'callback_url' => route('payment.callback'),
             'original_amount' => $baseAmount,

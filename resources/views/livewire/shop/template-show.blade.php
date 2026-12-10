@@ -1,5 +1,16 @@
 {{-- Task 100 — ظرف مرکزی صفحه: قبلاً محتوا بدون container به لبه‌ها چسبیده بود --}}
 <div class="mx-auto w-full max-w-7xl space-y-8 px-4 pt-6 sm:px-6">
+{{-- Task 102 — تعریف lg:sticky دقیقاً طبق درخواست کاربر: در دسکتاپ sticky با فاصلهٔ ۸۰px از بالا
+     (هدر sticky ارتفاع ۶۴px دارد + ۱۶px فاصله). فقط روی همین صفحه اعمال می‌شود و پنل مدیریت (که
+     از lg:sticky lg:top-0 برای سایدبار استفاده می‌کند) دست‌نخورده می‌ماند. --}}
+<style>
+    @media (min-width: 64rem) {
+        .lg\:sticky {
+            position: sticky;
+            top: 80px;
+        }
+    }
+</style>
 @php
     // Task 101 — آمار و مشخصات قالب (ستون رسانه) — یک‌بار در ابتدای ویو محاسبه می‌شود
     // (بلوک @php قبل از هر inline@php — ترکیب معکوس کامپایلر بلید را می‌شکند)
@@ -39,13 +50,13 @@
          ② زیر تصویر، «آمار قالب» و «مشخصات قالب» می‌آید تا ستون رسانه به‌اندازهٔ ستون خرید پر شود --}}
     <section class="grid grid-cols-1 gap-6 lg:grid-cols-5">
 
-        {{-- ستون رسانه (flex تا کارت مشخصات تا انتهای باکس خرید کش بیاید و فضای خالی نماند) --}}
-        <div class="flex flex-col lg:col-span-3">
-            {{-- نکتهٔ Tailwind: از top-24 بدون پیشوند استفاده شد چون lg:top-24 در باندل فعلی CSS ساخته نشده؛
-                 top روی عنصر static (موبایل) بی‌اثر است و در lg+ با sticky فعال می‌شود — گاتچای ۹۲ --}}
-            <div class="z-20 top-24 lg:sticky">
+        {{-- Task 102 — ستون رسانه: خودِ ستون در دسکتاپ sticky می‌شود (lg:sticky با top:80px — استایل بالای صفحه)
+             + height:max-content تا ستون تا اندازهٔ محتوایش جمع می‌شود و sticky درست کار می‌کند --}}
+        <div class="flex flex-col lg:col-span-3 lg:sticky" style="height: max-content;">
+            <div class="z-20">
                 <div class="card group relative aspect-video overflow-hidden p-0">
-                    <img src="{{ $template->thumbnail_url }}" alt="{{ $template->name }}"
+                    <img src="{{ $template->thumbnail_url }}" alt="{{ $template->name ?: 'تصویر قالب' }}"
+                         width="1280" height="720" decoding="async"
                          class="size-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                          onerror="this.style.display='none';this.parentElement.classList.add('shop-thumb')">
                     @if(!$template->thumbnail)
@@ -199,32 +210,47 @@
                 @else
                     {{-- ==== انتخاب نوع خرید (معمولی / اختصاصی) ==== --}}
                     @if($template->is_effectively_free)
-                        <div class="flex items-end justify-between">
-                            <div>
-                                <p class="text-xs text-zinc-500 dark:text-zinc-400">قیمت قالب</p>
-                                <span class="mt-1 inline-block text-2xl font-black text-emerald-600 dark:text-emerald-400">رایگان</span>
+                        @if($template->site_download_disabled)
+                            {{-- Task 102 — قالب رایگان با دانلود غیرفعال: به‌جای دکمهٔ دریافت، پیام نصب در پروژه --}}
+                            <div class="rounded-2xl bg-amber-50 p-4 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-400/20">
+                                <p class="flex items-start gap-2 text-xs font-black leading-6 text-amber-800 dark:text-amber-300">
+                                    <x-icon name="shield-off" class="mt-0.5 size-4 shrink-0" />
+                                    {{ $template->siteDownloadBlockMessage() }}
+                                </p>
+                                <p class="mt-1.5 ps-6 text-[11px] leading-5 text-amber-700/80 dark:text-amber-300/70">
+                                    فایل قالب از سایت دانلود نمی‌شود؛ برای نصب، کد آپدیت خود را در پروژهٔ موردنظر وارد کنید.
+                                </p>
                             </div>
-                            <span class="inline-flex items-center gap-1 rounded-xl bg-zinc-100 px-2.5 py-1 text-[11px] font-bold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
-                                <x-icon name="shield-check" class="size-3.5" />
-                                بدون نیاز به ثبت‌نام
-                            </span>
-                        </div>
+                        @else
+                            <div class="flex items-end justify-between">
+                                <div>
+                                    <p class="text-xs text-zinc-500 dark:text-zinc-400">قیمت قالب</p>
+                                    <span class="mt-1 inline-block text-2xl font-black text-emerald-600 dark:text-emerald-400">رایگان</span>
+                                </div>
+                                <span class="inline-flex items-center gap-1 rounded-xl bg-zinc-100 px-2.5 py-1 text-[11px] font-bold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                    <x-icon name="shield-check" class="size-3.5" />
+                                    بدون نیاز به ثبت‌نام
+                                </span>
+                            </div>
+                        @endif
                     @else
                         <p class="text-xs font-bold text-zinc-500 dark:text-zinc-400">نوع خرید را انتخاب کنید:</p>
 
                         <div class="grid grid-cols-1 gap-3" role="radiogroup" aria-label="نوع خرید">
-                            {{-- خرید معمولی --}}
+                            {{-- خرید معمولی
+                                 Task 102 — فیکس «انتخاب نمیشود»: expressionهای Alpine باید از $wire بخوانند؛
+                                 purchaseTypeِ خام در اسکوپ Alpine تعریف نشده و :class هرگز به‌روز نمی‌شد --}}
                             <button type="button" wire:click="$set('purchaseType', 'normal')"
                                     class="relative cursor-pointer rounded-2xl p-4 text-start transition-all"
-                                    :class="purchaseType === 'normal'
+                                    :class="$wire.purchaseType === 'normal'
                                         ? 'bg-brand-50 ring-2 ring-brand-500 dark:bg-brand-500/10 dark:ring-brand-400'
                                         : 'bg-white ring-1 ring-zinc-200 hover:ring-brand-300 dark:bg-zinc-900 dark:ring-zinc-700'"
-                                    role="radio" :aria-checked="(purchaseType === 'normal').toString()">
+                                    role="radio" :aria-checked="($wire.purchaseType === 'normal').toString()">
                                 <div class="flex items-center justify-between gap-2">
                                     <div class="flex items-center gap-2">
                                         <span class="inline-flex size-5 items-center justify-center rounded-full border-2 transition-colors"
-                                              :class="purchaseType === 'normal' ? 'border-brand-500 bg-brand-500' : 'border-zinc-300 dark:border-zinc-600'">
-                                            <span class="size-2 rounded-full bg-white transition-opacity" :class="purchaseType === 'normal' ? 'opacity-100' : 'opacity-0'"></span>
+                                              :class="$wire.purchaseType === 'normal' ? 'border-brand-500 bg-brand-500' : 'border-zinc-300 dark:border-zinc-600'">
+                                            <span class="size-2 rounded-full bg-white transition-opacity" :class="$wire.purchaseType === 'normal' ? 'opacity-100' : 'opacity-0'"></span>
                                         </span>
                                         <p class="text-sm font-black text-zinc-900 dark:text-zinc-50">خرید معمولی</p>
                                     </div>
@@ -244,15 +270,15 @@
                             @if($template->has_exclusive_offer)
                                 <button type="button" wire:click="$set('purchaseType', 'exclusive')"
                                         class="relative cursor-pointer rounded-2xl p-4 text-start transition-all"
-                                        :class="purchaseType === 'exclusive'
+                                        :class="$wire.purchaseType === 'exclusive'
                                             ? 'bg-violet-50 ring-2 ring-violet-500 dark:bg-violet-500/10 dark:ring-violet-400'
                                             : 'bg-white ring-1 ring-zinc-200 hover:ring-violet-300 dark:bg-zinc-900 dark:ring-zinc-700'"
-                                        role="radio" :aria-checked="(purchaseType === 'exclusive').toString()">
+                                        role="radio" :aria-checked="($wire.purchaseType === 'exclusive').toString()">
                                     <div class="flex items-center justify-between gap-2">
                                         <div class="flex items-center gap-2">
                                             <span class="inline-flex size-5 items-center justify-center rounded-full border-2 transition-colors"
-                                                  :class="purchaseType === 'exclusive' ? 'border-violet-500 bg-violet-500' : 'border-zinc-300 dark:border-zinc-600'">
-                                                <span class="size-2 rounded-full bg-white transition-opacity" :class="purchaseType === 'exclusive' ? 'opacity-100' : 'opacity-0'"></span>
+                                                  :class="$wire.purchaseType === 'exclusive' ? 'border-violet-500 bg-violet-500' : 'border-zinc-300 dark:border-zinc-600'">
+                                                <span class="size-2 rounded-full bg-white transition-opacity" :class="$wire.purchaseType === 'exclusive' ? 'opacity-100' : 'opacity-0'"></span>
                                             </span>
                                             <p class="flex items-center gap-1 text-sm font-black text-zinc-900 dark:text-zinc-50">
                                                 <x-icon name="crown" class="size-4 text-violet-500" />
@@ -302,24 +328,40 @@
                                 <x-captcha spot="checkout" wireTarget="captcha" name="captcha" refreshWire="refreshCaptcha" />
                             @endif
                         @endunless
+
+                        {{-- Task 102 — خرید پولی با دانلود غیرفعال: هشدار «فقط نصب در پروژه» --}}
+                        @if($template->site_download_disabled)
+                            <div class="flex items-start gap-2 rounded-xl bg-amber-50 p-3.5 text-[11px] leading-5 text-amber-800 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20">
+                                <x-icon name="shield-off" class="mt-0.5 size-3.5 shrink-0" />
+                                <span>پس از خرید، این قالب <span class="font-bold">فقط از طریق پروژهٔ «{{ $template->project?->name ?? 'مربوطه' }}»</span> نصب می‌شود — لینک دانلود مستقیم فایل از سایت نمایش داده نمی‌شود.</span>
+                            </div>
+                        @endif
                     @endif
 
-                    <x-btn wire:click="buy" :loading="true" size="lg" class="w-full"
-                           :icon="($template->is_effectively_free || ($this->appliedDiscount && $this->appliedDiscount['final'] <= 0)) ? 'download' : 'credit-card'">
-                        @if($template->is_effectively_free)
-                            دریافت رایگان و دانلود
-                        @elseif($this->appliedDiscount && $this->appliedDiscount['final'] <= 0)
-                            دریافت رایگان با کد تخفیف
-                        @elseif($purchaseType === 'exclusive')
-                            خرید اختصاصی و پرداخت
-                        @else
-                            خرید و دانلود فوری
-                        @endif
-                    </x-btn>
+                    @unless($template->is_effectively_free && $template->site_download_disabled)
+                        <x-btn wire:click="buy" :loading="true" size="lg" class="w-full"
+                               :icon="($template->is_effectively_free || ($this->appliedDiscount && $this->appliedDiscount['final'] <= 0)) ? 'download' : 'credit-card'">
+                            @if($template->is_effectively_free)
+                                دریافت رایگان و دانلود
+                            @elseif($this->appliedDiscount && $this->appliedDiscount['final'] <= 0)
+                                دریافت رایگان با کد تخفیف
+                            @elseif($purchaseType === 'exclusive')
+                                خرید اختصاصی و پرداخت
+                            @else
+                                خرید و دانلود فوری
+                            @endif
+                        </x-btn>
+                    @endunless
 
-                    <p class="text-center text-[11px] leading-5 text-zinc-400">
-                        پس از پرداخت، لایسنس خرید صادر و به صفحه دانلود هدایت می‌شوید.
-                    </p>
+                    @unless($template->is_effectively_free && $template->site_download_disabled)
+                        <p class="text-center text-[11px] leading-5 text-zinc-400">
+                            @if($template->site_download_disabled)
+                                پس از پرداخت، لایسنس خرید صادر می‌شود؛ نصب قالب از طریق پروژهٔ مربوطه انجام می‌گیرد.
+                            @else
+                                پس از پرداخت، لایسنس خرید صادر و به صفحه دانلود هدایت می‌شوید.
+                            @endif
+                        </p>
+                    @endunless
                 @endif
             </div>
         </div>
@@ -389,7 +431,8 @@
                             class="group relative overflow-hidden rounded-2xl bg-zinc-100 ring-1 ring-zinc-200/80 dark:bg-zinc-800 dark:ring-zinc-700/60"
                             wire:key="shp-timg-{{ $image->id }}" aria-label="بزرگ‌نمایی تصویر {{ $loop->iteration }}">
                         <img src="{{ $image->url }}" alt="{{ $image->original_name ?: 'پیش‌نمایش قالب ' . $loop->iteration }}"
-                             class="aspect-video size-full object-cover transition-transform duration-300 group-hover:scale-105" loading="lazy" />
+                             width="1280" height="720" loading="lazy" decoding="async"
+                             class="aspect-video size-full object-cover transition-transform duration-300 group-hover:scale-105" />
                         <span class="absolute inset-0 flex items-center justify-center bg-zinc-950/0 opacity-0 transition-all group-hover:bg-zinc-950/30 group-hover:opacity-100">
                             <x-icon name="zoom-in" class="size-6 text-white" />
                         </span>

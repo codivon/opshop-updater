@@ -21,7 +21,9 @@
                 {{-- thumbnail --}}
                 <div class="relative aspect-video w-full overflow-hidden rounded-2xl sm:w-64 sm:shrink-0">
                     @if($package->thumbnail_url && $package->thumbnail_url !== asset('images/package-default.png'))
-                        <img src="{{ $package->thumbnail_url }}" alt="{{ $package->name }}" class="size-full object-cover" />
+                        <img src="{{ $package->thumbnail_url }}" alt="{{ $package->name ?: 'تصویر پکیج' }}"
+                             width="1280" height="720" decoding="async"
+                             class="size-full object-cover" />
                     @else
                         <div class="shop-thumb flex size-full items-center justify-center">
                             <x-icon name="package" class="size-14 text-white/80" />
@@ -102,7 +104,8 @@
                     <p class="mb-3 text-xs font-bold text-zinc-500 dark:text-zinc-400">تصاویر پکیج</p>
                     <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
                         @foreach($this->images as $image)
-                            <img src="{{ $image->url }}" alt="{{ $image->alt ?: $package->name }}" wire:key="img-{{ $image->id }}"
+                            <img src="{{ $image->url }}" alt="{{ $image->alt ?: ($package->name ?: 'پیش‌نمایش پکیج') }}" wire:key="img-{{ $image->id }}"
+                                 width="1280" height="720" loading="lazy" decoding="async"
                                  class="aspect-video w-full rounded-xl object-cover ring-1 ring-zinc-200 dark:ring-zinc-700" />
                         @endforeach
                     </div>

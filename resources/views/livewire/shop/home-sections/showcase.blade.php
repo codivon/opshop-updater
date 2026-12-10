@@ -88,7 +88,8 @@
 
                     {{-- تصویر پس‌زمینه / گرادیان برند در نبود تصویر --}}
                     @if($slide['image'])
-                        <img src="{{ $slide['image'] }}" alt="{{ $slide['title'] }}" draggable="false"
+                        <img src="{{ $slide['image'] }}" alt="{{ $slide['title'] ?: 'اسلاید معرفی فروشگاه' }}" draggable="false"
+                             width="1280" height="720" loading="lazy" decoding="async"
                              class="absolute inset-0 size-full select-none object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                     @else
                         <div class="absolute inset-0 bg-gradient-to-bl from-brand-600 via-teal-700 to-zinc-900"></div>

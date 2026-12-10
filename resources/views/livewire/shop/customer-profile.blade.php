@@ -1,35 +1,188 @@
-<div class="mx-auto w-full max-w-7xl space-y-6 px-4 pt-8 sm:px-6">
+{{-- Task 102 — بازطراحی کامل پروفایل مشتری: سایدبار سمت راست (RTL) + داشبورد به‌عنوان اولین منو
+     + بخش‌های جدید «پروژه‌های من» (خریدهای محصول با دانلود) و «قالب‌های من» (فقط نمایش) --}}
+<div class="mx-auto w-full max-w-7xl px-4 pt-8 sm:px-6">
+@php($customer = auth('customer')->user())
 
-    {{-- ============ Header ============ --}}
-    @php($customer = auth('customer')->user())
-    <header class="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
-        <x-avatar :name="$customer?->name ?? 'مشتری'" size="lg" />
+    <div class="grid grid-cols-1 gap-6 lg:grid-cols-4">
 
-        <div class="min-w-0 flex-1">
-            <h1 class="text-lg font-black text-zinc-900 dark:text-zinc-50">{{ $customer?->name }}</h1>
-            <p class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
-                <span class="inline-flex items-center gap-1">
-                    <x-icon name="key" class="size-3.5" />
-                    کد آپدیت: <span class="font-mono font-bold text-zinc-700 dark:text-zinc-200" dir="ltr">{{ $customer?->update_code }}</span>
-                </span>
-                @if($this->mySubscription?->plan)
-                    <span class="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400">
-                        <x-icon name="crown" class="size-3.5" />
-                        طرح «{{ $this->mySubscription->plan->name }}» فعال
-                    </span>
+        {{-- ==================== سایدبار (در دسکتاپ سمت راست — RTL) ==================== --}}
+        <aside class="lg:col-span-1" role="navigation" aria-label="منوی پنل مشتری">
+            <div class="lg:sticky" style="top: 80px; height: max-content;">
+                <div class="card overflow-hidden p-0">
+
+                    {{-- هدر سایدبار: مشتری + طرح اشتراک + کد آپدیت --}}
+                    <div class="relative overflow-hidden p-5 pb-4">
+                        <div class="pointer-events-none absolute inset-0 opacity-[0.06]" aria-hidden="true"
+                             style="background-image: linear-gradient(#0d9488 1px, transparent 1px), linear-gradient(90deg, #0d9488 1px, transparent 1px); background-size: 24px 24px;"></div>
+                        <div class="relative flex items-center gap-3">
+                            <x-avatar :name="$customer?->name ?? 'مشتری'" size="lg" />
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-black text-zinc-900 dark:text-zinc-50">{{ $customer?->name ?: 'مشتری' }}</p>
+                                <p class="mt-0.5 truncate text-[11px] text-zinc-500 dark:text-zinc-400" dir="ltr">
+                                    {{ $customer?->phone ?: ($customer?->email ?: '—') }}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="relative mt-3 flex flex-wrap items-center gap-2">
+                            @if($this->mySubscription?->plan)
+                                <span class="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-black text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-400/20">
+                                    <x-icon name="crown" class="size-3" />
+                                    {{ $this->mySubscription->plan->name }}
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1 rounded-full bg-zinc-100 px-2.5 py-1 text-[11px] font-bold text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400">
+                                    بدون اشتراک فعال
+                                </span>
+                            @endif
+                        </div>
+
+                        {{-- کد آپدیت (کپی سریع) --}}
+                        <div class="relative mt-3 flex items-center justify-between gap-2 rounded-xl bg-zinc-950 px-3 py-2 ring-1 ring-zinc-800" x-data="{ copied: false }">
+                            <span class="min-w-0 truncate font-mono text-xs font-bold tracking-[0.12em] text-white" dir="ltr">{{ $customer?->update_code }}</span>
+                            <button type="button"
+                                    @click="
+                                        navigator.clipboard?.writeText('{{ $customer?->update_code }}').catch(() => {});
+                                        copied = true;
+                                        window.dispatchEvent(new CustomEvent('toast', { detail: { message: 'کد آپدیت کپی شد.', type: 'success' } }));
+                                        setTimeout(() => copied = false, 2000);
+                                    "
+                                    class="shrink-0 rounded-lg p-1.5 text-zinc-400 transition-colors hover:text-white"
+                                    :class="copied ? 'text-emerald-400' : ''"
+                                    aria-label="کپی کد آپدیت">
+                                <x-icon name="copy" class="size-3.5" />
+                            </button>
+                        </div>
+                    </div>
+
+                    {{-- منوی پنل — موبایل: اسکرول افقی / دسکتاپ: ستون کامل --}}
+                    <nav class="flex gap-1 overflow-x-auto border-t border-zinc-100 p-3 [scrollbar-width:none] dark:border-zinc-800 lg:flex-col lg:overflow-visible [&::-webkit-scrollbar]:hidden" aria-label="بخش‌های پنل">
+                        {{-- داشبورد — اولین منو (Task 102) --}}
+                        <button type="button" wire:click="switchTab('dashboard')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'dashboard' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'dashboard' ? 'true' : 'false' }}">
+                            <x-icon name="layout-dashboard" class="size-4.5" />
+                            داشبورد
+                        </button>
+                        <button type="button" wire:click="switchTab('projects')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'projects' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'projects' ? 'true' : 'false' }}">
+                            <x-icon name="rocket" class="size-4.5" />
+                            پروژه‌های من
+                            @if($this->stats['products'])
+                                <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->stats['products']) }}</span>
+                            @endif
+                        </button>
+                        <button type="button" wire:click="switchTab('templates')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'templates' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'templates' ? 'true' : 'false' }}">
+                            <x-icon name="layout-template" class="size-4.5" />
+                            قالب‌های من
+                            @if($this->stats['templates'])
+                                <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->stats['templates']) }}</span>
+                            @endif
+                        </button>
+                        <button type="button" wire:click="switchTab('purchases')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'purchases' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'purchases' ? 'true' : 'false' }}">
+                            <x-icon name="package" class="size-4.5" />
+                            پکیج‌های من
+                            @if($this->purchases->total())
+                                <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->purchases->total()) }}</span>
+                            @endif
+                        </button>
+                        <button type="button" wire:click="switchTab('subscriptions')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'subscriptions' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'subscriptions' ? 'true' : 'false' }}">
+                            <x-icon name="crown" class="size-4.5" />
+                            اشتراک‌های من
+                            @if($this->mySubscriptions->total())
+                                <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->mySubscriptions->total()) }}</span>
+                            @endif
+                        </button>
+                        <button type="button" wire:click="switchTab('licenses')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'licenses' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'licenses' ? 'true' : 'false' }}">
+                            <x-icon name="shield-check" class="size-4.5" />
+                            لایسنس‌ها
+                            @if($this->stats['licenses_total'])
+                                <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->stats['licenses_total']) }}</span>
+                            @endif
+                        </button>
+                        <button type="button" wire:click="switchTab('tickets')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'tickets' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'tickets' ? 'true' : 'false' }}">
+                            <x-icon name="message-circle" class="size-4.5" />
+                            تیکت‌های پشتیبانی
+                            @if($this->ticketsCount)
+                                <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->ticketsCount) }}</span>
+                            @endif
+                        </button>
+                        <button type="button" wire:click="switchTab('info')" role="tab"
+                                @class(['flex shrink-0 cursor-pointer items-center gap-2.5 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-bold transition-all lg:w-full',
+                                    $tab === 'info' ? 'bg-brand-500/10 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100'])
+                                aria-current="{{ $tab === 'info' ? 'true' : 'false' }}">
+                            <x-icon name="user-pen" class="size-4.5" />
+                            مشخصات
+                        </button>
+                    </nav>
+
+                    {{-- فروشگاه + خروج --}}
+                    <div class="border-t border-zinc-100 p-3 dark:border-zinc-800">
+                        <a href="{{ route('shop.home') }}" wire:navigate
+                           class="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-bold text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-800 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
+                            <x-icon name="store" class="size-4.5" />
+                            فروشگاه
+                        </a>
+                        <button type="button" wire:click="logout"
+                                class="mt-1 flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-bold text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-500/10">
+                            <x-icon name="log-out" class="size-4.5" />
+                            خروج از حساب
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        {{-- ==================== محتوای پنل ==================== --}}
+        <div class="min-w-0 space-y-6 lg:col-span-3">
+
+            {{-- بنر هشدار انقضای اشتراک (سراسری) --}}
+
+    @if($notice = $this->subscriptionNotice)
+        @php($expiringSoon = $notice['type'] === 'expiring')
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 ring-1 {{ $expiringSoon
+                ? 'bg-amber-50 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-400/20'
+                : 'bg-rose-50 ring-rose-200 dark:bg-rose-500/10 dark:ring-rose-400/20' }}">
+            <p class="flex items-center gap-2 text-xs font-bold {{ $expiringSoon ? 'text-amber-800 dark:text-amber-300' : 'text-rose-800 dark:text-rose-300' }}">
+                <x-icon name="alert-circle" class="size-4 shrink-0" />
+                @if($expiringSoon)
+                    @if($notice['days'] === 0)
+                        اشتراک «{{ $notice['plan'] }}» شما امروز منقضی می‌شود — برای قطع نشدن خدمات همین امروز تمدید کنید.
+                    @else
+                        اشتراک «{{ $notice['plan'] }}» شما تا {{ fa_num($notice['days']) }} روز دیگر منقضی می‌شود — برای قطع نشدن خدمات تمدید کنید.
+                    @endif
+                @else
+                    اشتراک شما منقضی شده است؛ برای ادامهٔ پشتیبانی و دسترسی‌ها، یک طرح جدید تهیه کنید.
                 @endif
             </p>
-        </div>
-
-        <div class="flex items-center gap-2">
-            <a href="{{ route('shop.home') }}" wire:navigate>
-                <x-btn variant="secondary" size="sm" icon="store">فروشگاه</x-btn>
+            <a href="{{ route('shop.subscriptions') }}" wire:navigate>
+                <x-btn variant="secondary" size="sm" icon="crown">{{ $expiringSoon ? 'تمدید اشتراک' : 'مشاهده طرح‌ها' }}</x-btn>
             </a>
-            <x-btn variant="ghost" size="sm" icon="log-out" wire:click="logout">خروج</x-btn>
         </div>
-    </header>
+    @endif
 
-    {{-- ============ کد آپدیت — کلید اتصال فروشگاه‌ساز به مرکز آپدیت ============ --}}
+            {{-- ==================== TAB: داشبورد (Task 102) ==================== --}}
+            @if($tab === 'dashboard')
+                <div class="space-y-6">
+
     <section class="card overflow-hidden p-0" x-data="{ copied: false }" aria-labelledby="update-code-title">
         <div class="grid lg:grid-cols-5">
 
@@ -128,8 +281,6 @@
 
         </div>
     </section>
-
-    {{-- ============ کلید عمومی فروشگاه — تکمیل‌کنندهٔ کد آپدیت (Task 92) ============ --}}
     @if($this->licensePublicKey)
         @php($pk = $this->licensePublicKey)
         <section class="card overflow-hidden p-0" x-data="{ copied: false }" aria-labelledby="public-key-title">
@@ -239,135 +390,215 @@
         </section>
     @endif
 
-    {{-- ============ Stats ============ --}}
-    <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="card flex items-center gap-4 p-5">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
-                <x-icon name="package" class="size-5.5" />
-            </span>
-            <div>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">پکیج خریده‌شده</p>
-                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['purchases']) }}</p>
-            </div>
-        </div>
-        <div class="card flex items-center gap-4 p-5">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                <x-icon name="shield-check" class="size-5.5" />
-            </span>
-            <div>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">لایسنس فعال</p>
-                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['licenses']) }}</p>
-            </div>
-        </div>
-        <div class="card flex items-center gap-4 p-5">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
-                <x-icon name="wallet" class="size-5.5" />
-            </span>
-            <div>
-                <p class="text-xs text-zinc-500 dark:text-zinc-400">مجموع خرید <span class="text-[10px]">(پکیج + اشتراک)</span></p>
-                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ money($this->stats['spent']) }}</p>
-            </div>
-        </div>
-        {{-- Task 96 — کارت اشتراک فعال --}}
-        <div class="card flex items-center gap-4 p-5">
-            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
-                <x-icon name="crown" class="size-5.5" />
-            </span>
-            <div class="min-w-0">
-                @if($this->mySubscription)
-                    <p class="text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
-                    <p class="truncate text-sm font-black text-zinc-900 dark:text-zinc-50">{{ $this->mySubscription->plan?->name ?? 'اشتراک' }}</p>
-                    @if($this->mySubscription->effective_expires_at)
-                        @php($daysLeft = (int) floor(now()->diffInDays($this->mySubscription->effective_expires_at, false)))
-                        <p class="mt-0.5 text-[11px] font-bold {{ $daysLeft <= 7 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">
-                            {{ $daysLeft >= 0 ? fa_num($daysLeft).' روز باقی‌مانده' : 'منقضی شده' }}
-                        </p>
-                    @else
-                        <p class="mt-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">بدون محدودیت زمان</p>
-                    @endif
-                @else
-                    <p class="text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
-                    <a href="{{ route('shop.subscriptions') }}" wire:navigate class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline dark:text-brand-400">
-                        اشتراکی ندارید — مشاهده طرح‌ها
-                        <x-icon name="chevron-left" class="size-3" />
-                    </a>
-                @endif
-            </div>
-        </div>
-    </section>
+                    {{-- آمار پنل — طبق تصویر کاربر: پکیج، پروژه، قالب، لایسنس فعال، مجموع خرید، اشتراک فعال --}}
+                    <section class="grid grid-cols-2 gap-4 sm:grid-cols-3" aria-label="آمار حساب شما">
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+                                <x-icon name="package" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">پکیج خریده‌شده</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['purchases']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
+                                <x-icon name="rocket" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">پروژهٔ خریده‌شده</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['products']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+                                <x-icon name="layout-template" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">قالب خریده‌شده</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['templates']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                                <x-icon name="shield-check" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">لایسنس فعال</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['licenses']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                                <x-icon name="wallet" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">مجموع خرید <span class="text-[10px]">(پکیج + پروژه + قالب + اشتراک)</span></p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ money($this->stats['spent']) }}</p>
+                            </div>
+                        </div>
+                        {{-- کارت اشتراک فعال --}}
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                                <x-icon name="crown" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                @if($this->mySubscription)
+                                    <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
+                                    <p class="truncate text-sm font-black text-zinc-900 dark:text-zinc-50">{{ $this->mySubscription->plan?->name ?? 'اشتراک' }}</p>
+                                    @if($this->mySubscription->effective_expires_at)
+                                        @php($daysLeft = (int) floor(now()->diffInDays($this->mySubscription->effective_expires_at, false)))
+                                        <p class="mt-0.5 truncate text-[11px] font-bold {{ $daysLeft <= 7 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">
+                                            {{ $daysLeft >= 0 ? fa_num($daysLeft).' روز باقی‌مانده' : 'منقضی شده' }}
+                                        </p>
+                                    @else
+                                        <p class="mt-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">بدون محدودیت زمان</p>
+                                    @endif
+                                @else
+                                    <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
+                                    <a href="{{ route('shop.subscriptions') }}" wire:navigate class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline dark:text-brand-400">
+                                        اشتراکی ندارید — مشاهده طرح‌ها
+                                        <x-icon name="chevron-left" class="size-3" />
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            @endif
 
-    {{-- ============ Task 96 — بنر هشدار انقضای اشتراک ============ --}}
-    @if($notice = $this->subscriptionNotice)
-        @php($expiringSoon = $notice['type'] === 'expiring')
-        <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4 ring-1 {{ $expiringSoon
-                ? 'bg-amber-50 ring-amber-200 dark:bg-amber-500/10 dark:ring-amber-400/20'
-                : 'bg-rose-50 ring-rose-200 dark:bg-rose-500/10 dark:ring-rose-400/20' }}">
-            <p class="flex items-center gap-2 text-xs font-bold {{ $expiringSoon ? 'text-amber-800 dark:text-amber-300' : 'text-rose-800 dark:text-rose-300' }}">
-                <x-icon name="alert-circle" class="size-4 shrink-0" />
-                @if($expiringSoon)
-                    @if($notice['days'] === 0)
-                        اشتراک «{{ $notice['plan'] }}» شما امروز منقضی می‌شود — برای قطع نشدن خدمات همین امروز تمدید کنید.
-                    @else
-                        اشتراک «{{ $notice['plan'] }}» شما تا {{ fa_num($notice['days']) }} روز دیگر منقضی می‌شود — برای قطع نشدن خدمات تمدید کنید.
-                    @endif
-                @else
-                    اشتراک شما منقضی شده است؛ برای ادامهٔ پشتیبانی و دسترسی‌ها، یک طرح جدید تهیه کنید.
-                @endif
-            </p>
-            <a href="{{ route('shop.subscriptions') }}" wire:navigate>
-                <x-btn variant="secondary" size="sm" icon="crown">{{ $expiringSoon ? 'تمدید اشتراک' : 'مشاهده طرح‌ها' }}</x-btn>
-            </a>
-        </div>
-    @endif
 
-    {{-- ============ Tabs ============ --}}
-    <div class="flex items-center justify-center px-3">
-        {{-- max-w-full + اسکرول افقی: با ۵ تب، در موبایل سرریز نمی‌کند (نوار پنهان) --}}
-        <div class="inline-flex max-w-full overflow-x-auto rounded-2xl bg-zinc-200/70 p-1 [scrollbar-width:none] dark:bg-zinc-800/70 [&::-webkit-scrollbar]:hidden" role="tablist">
-            <button type="button" wire:click="switchTab('purchases')" role="tab"
-                    @class(['flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-black transition-all',
-                        $tab === 'purchases' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400'])
-                    aria-current="{{ $tab === 'purchases' ? 'true' : 'false' }}">
-                <x-icon name="package" class="size-4" /> پکیج‌های من
-                @if($this->purchases->total())
-                    <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->purchases->total()) }}</span>
+            {{-- ==================== TAB: پروژه‌های من (Task 102) ==================== --}}
+            @if($tab === 'projects')
+                @if($this->productPurchases->count())
+                    <div class="space-y-4">
+                        @foreach($this->productPurchases as $purchase)
+                            <div wire:key="pp-{{ $purchase->id }}" class="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+                                <div class="h-24 w-full shrink-0 overflow-hidden rounded-xl bg-zinc-100 sm:h-20 sm:w-32 dark:bg-zinc-800">
+                                    <img src="{{ $purchase->product->thumbnail_url }}" alt="{{ $purchase->product->name }}"
+                                         loading="lazy" decoding="async"
+                                         class="size-full object-cover" onerror="this.style.display='none';this.parentElement.classList.add('shop-thumb')">
+                                </div>
+
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <a href="{{ route('shop.product', $purchase->product->slug) }}" wire:navigate
+                                           class="text-sm font-black text-zinc-900 transition-colors hover:text-brand-600 dark:text-zinc-50">
+                                            {{ $purchase->product->name }}
+                                        </a>
+                                        <x-badge variant="success" icon="shield-check">خرید موفق</x-badge>
+                                    </div>
+                                    <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                        @if($purchase->version)
+                                            <span class="font-mono" dir="ltr">v{{ $purchase->version->version }}</span>
+                                        @endif
+                                        <span class="inline-flex items-center gap-1"><x-icon name="calendar" class="size-3.5" /> {{ verta_date($purchase->paid_at) }}</span>
+                                        @if($purchase->amount > 0)
+                                            <span class="inline-flex items-center gap-1 tabular-nums">{{ money($purchase->amount) }}</span>
+                                        @else
+                                            <span class="text-emerald-600 dark:text-emerald-400">رایگان</span>
+                                        @endif
+                                    </div>
+                                </div>
+
+                                <div class="flex shrink-0 items-center gap-2">
+                                    <a href="{{ route('shop.product', $purchase->product->slug) }}" wire:navigate>
+                                        <x-btn variant="secondary" size="sm" icon="external-link">صفحه پروژه</x-btn>
+                                    </a>
+                                    <x-btn variant="primary" size="sm" icon="download" wire:click="downloadProduct({{ $purchase->id }})" :loading="true">
+                                        دانلود
+                                    </x-btn>
+                                </div>
+                            </div>
+                        @endforeach
+
+                        <div>{{ $this->productPurchases->links() }}</div>
+                    </div>
+                @else
+                    <div class="card">
+                        <x-empty icon="rocket" title="هنوز پروژه‌ای نخریده‌اید"
+                                 description="پروژه‌های آماده را از فروشگاه ببینید؛ پس از خرید، فایل پروژه همیشه از همین بخش قابل دانلود است.">
+                            <a href="{{ route('shop.products') }}" wire:navigate>
+                                <x-btn variant="soft" size="sm" icon="store">مشاهده پروژه‌های آماده</x-btn>
+                            </a>
+                        </x-empty>
+                    </div>
                 @endif
-            </button>
-            <button type="button" wire:click="switchTab('subscriptions')" role="tab"
-                    @class(['flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-black transition-all',
-                        $tab === 'subscriptions' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400'])
-                    aria-current="{{ $tab === 'subscriptions' ? 'true' : 'false' }}">
-                <x-icon name="crown" class="size-4" /> اشتراک‌های من
-                @if($this->mySubscriptions->total())
-                    <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->mySubscriptions->total()) }}</span>
+
+            {{-- ==================== TAB: قالب‌های من (Task 102 — فقط نمایش) ==================== --}}
+            @elseif($tab === 'templates')
+                @if($this->templatePurchases->count())
+                    <div class="space-y-4">
+                        @foreach($this->templatePurchases as $purchase)
+                            <div wire:key="tp-{{ $purchase->id }}" class="card overflow-hidden p-0">
+                                <div class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
+                                    <div class="h-24 w-full shrink-0 overflow-hidden rounded-xl bg-zinc-100 sm:h-20 sm:w-32 dark:bg-zinc-800">
+                                        <img src="{{ $purchase->template->thumbnail_url }}" alt="{{ $purchase->template->name }}"
+                                             loading="lazy" decoding="async"
+                                             class="size-full object-cover" onerror="this.style.display='none';this.parentElement.classList.add('shop-thumb')">
+                                    </div>
+
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <a href="{{ route('shop.template', $purchase->template->slug) }}" wire:navigate
+                                               class="text-sm font-black text-zinc-900 transition-colors hover:text-brand-600 dark:text-zinc-50">
+                                                {{ $purchase->template->name }}
+                                            </a>
+                                            @if($purchase->purchase_type === \App\Models\TemplatePurchase::TYPE_EXCLUSIVE)
+                                                <x-badge variant="violet" icon="crown">اختصاصی</x-badge>
+                                            @endif
+                                            <x-badge variant="neutral" icon="receipt">{{ $purchase->isPaid() ? 'خرید موفق' : (\App\Models\TemplatePurchase::STATUS_LABELS[$purchase->status] ?? $purchase->status) }}</x-badge>
+                                        </div>
+                                        <div class="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-zinc-500 dark:text-zinc-400">
+                                            @if($purchase->version)
+                                                <span class="font-mono" dir="ltr">v{{ $purchase->version->version }}</span>
+                                            @endif
+                                            <span class="inline-flex items-center gap-1"><x-icon name="calendar" class="size-3.5" /> {{ verta_date($purchase->paid_at) }}</span>
+                                            @if($purchase->amount > 0)
+                                                <span class="inline-flex items-center gap-1 tabular-nums">{{ money($purchase->amount) }}</span>
+                                            @else
+                                                <span class="text-emerald-600 dark:text-emerald-400">رایگان</span>
+                                            @endif
+                                        </div>
+                                    </div>
+
+                                    <div class="flex shrink-0 items-center gap-2">
+                                        <a href="{{ route('shop.template', $purchase->template->slug) }}" wire:navigate>
+                                            <x-btn variant="secondary" size="sm" icon="external-link">صفحه قالب</x-btn>
+                                        </a>
+                                    </div>
+                                </div>
+
+                                {{-- راهنمای نصب — دانلود مستقیم از پنل وجود ندارد --}}
+                                <div class="border-t border-zinc-100 bg-zinc-50/60 px-4 py-3 sm:px-5 dark:border-zinc-800 dark:bg-zinc-800/30">
+                                    @if($purchase->template?->site_download_disabled)
+                                        <p class="flex items-start gap-2 text-[11px] font-black leading-5 text-amber-800 dark:text-amber-300">
+                                            <x-icon name="shield-off" class="mt-0.5 size-3.5 shrink-0" />
+                                            {{ $purchase->template->siteDownloadBlockMessage() }}
+                                        </p>
+                                    @else
+                                        <p class="flex items-start gap-2 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
+                                            <x-icon name="info" class="mt-0.5 size-3.5 shrink-0 text-brand-500" />
+                                            این قالب از طریق کد آپدیت در پروژهٔ شما نصب و به‌روزرسانی می‌شود — دانلود مستقیم فایل از پنل وجود ندارد.
+                                        </p>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+
+                        <div>{{ $this->templatePurchases->links() }}</div>
+                    </div>
+                @else
+                    <div class="card">
+                        <x-empty icon="layout-template" title="هنوز قالبی نخریده‌اید"
+                                 description="قالب‌های آمادهٔ فروشگاه را ببینید؛ قالب‌های خریده‌شدهٔ شما همین‌جا برای نصب در پروژه نمایش داده می‌شوند.">
+                            <a href="{{ route('shop.templates') }}" wire:navigate>
+                                <x-btn variant="soft" size="sm" icon="store">مشاهده قالب‌های آماده</x-btn>
+                            </a>
+                        </x-empty>
+                    </div>
                 @endif
-            </button>
-            <button type="button" wire:click="switchTab('licenses')" role="tab"
-                    @class(['flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-black transition-all',
-                        $tab === 'licenses' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400'])
-                    aria-current="{{ $tab === 'licenses' ? 'true' : 'false' }}">
-                <x-icon name="shield-check" class="size-4" /> لایسنس‌ها
-                @if($this->stats['licenses_total'])
-                    <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->stats['licenses_total']) }}</span>
-                @endif
-            </button>
-            <button type="button" wire:click="switchTab('tickets')" role="tab"
-                    @class(['flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-black transition-all',
-                        $tab === 'tickets' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400'])
-                    aria-current="{{ $tab === 'tickets' ? 'true' : 'false' }}">
-                <x-icon name="message-circle" class="size-4" /> تیکت‌های پشتیبانی
-                @if($this->ticketsCount)
-                    <span class="rounded-full bg-brand-100 px-2 py-0.5 text-[11px] tabular-nums text-brand-700 dark:bg-brand-500/15 dark:text-brand-400">{{ fa_num($this->ticketsCount) }}</span>
-                @endif
-            </button>
-            <button type="button" wire:click="switchTab('info')" role="tab"
-                    @class(['flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-black transition-all',
-                        $tab === 'info' ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-900 dark:text-zinc-50' : 'text-zinc-500 hover:text-zinc-700 dark:text-zinc-400'])
-                    aria-current="{{ $tab === 'info' ? 'true' : 'false' }}">
-                <x-icon name="user-pen" class="size-4" /> مشخصات
-            </button>
-        </div>
-    </div>
+            @endif
 
     {{-- ==================== TAB: پکیج‌های من ==================== --}}
     @if($tab === 'purchases')
@@ -386,7 +617,8 @@
                             <div wire:key="purchase-{{ $purchase->id }}" class="card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
                                 {{-- thumbnail --}}
                                 <div class="h-24 w-full shrink-0 overflow-hidden rounded-xl bg-zinc-100 sm:h-20 sm:w-32 dark:bg-zinc-800">
-                                    <img src="{{ $purchase->package->thumbnail_url }}" alt="{{ $purchase->package->name }}"
+                                    <img src="{{ $purchase->package->thumbnail_url }}" alt="{{ $purchase->package->name ?: 'تصویر پکیج' }}"
+                                         width="640" height="400" loading="lazy" decoding="async"
                                          class="size-full object-cover" onerror="this.style.display='none';this.parentElement.classList.add('shop-thumb')">
                                 </div>
 
@@ -469,7 +701,8 @@
                                 <div wire:key="bundle-{{ $bundle['subscription']->id }}-pkg-{{ $package->id }}"
                                      class="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:p-5">
                                     <div class="h-24 w-full shrink-0 overflow-hidden rounded-xl bg-zinc-100 sm:h-20 sm:w-32 dark:bg-zinc-800">
-                                        <img src="{{ $package->thumbnail_url }}" alt="{{ $package->name }}"
+                                        <img src="{{ $package->thumbnail_url }}" alt="{{ $package->name ?: 'تصویر پکیج' }}"
+                                             width="640" height="400" loading="lazy" decoding="async"
                                              class="size-full object-cover" onerror="this.style.display='none';this.parentElement.classList.add('shop-thumb')">
                                     </div>
 
@@ -906,7 +1139,8 @@
         @endif
 
     {{-- ==================== TAB: مشخصات ==================== --}}
-    @else
+    {{-- Task 102 — else-if صریح: قبلاً @else بود و با تب‌های جدید (داشبورد/پروژه‌ها/قالب‌ها) هم رندر می‌شد --}}
+    @elseif($tab === 'info')
         <div class="card mx-auto w-full max-w-xl p-5 sm:p-6">
             <form wire:submit="saveInfo" class="space-y-4">
                 {{-- سربرگ بخش مشخصات با آیکون --}}
@@ -939,4 +1173,6 @@
         </div>
     @endif
 
+        </div>
+    </div>
 </div>

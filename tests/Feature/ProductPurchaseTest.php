@@ -12,7 +12,8 @@ use Tests\Concerns\MakesShopData;
 use Tests\TestCase;
 
 /**
- * جریان خرید محصول (مهمان) — مسیرهای رایگان/کوپن + راستی‌آزمایی سمت سرور.
+ * جریان خرید محصول — Task 102: خرید فقط با حساب مشتری (ثبت‌نام/لاگین)
+ * مسیرهای رایگان/کوپن + راستی‌آزمایی سمت سرور.
  * (مسیر درگاه پرداخت واقعی در تست شبیه‌سازی نمی‌شود؛ فقط منطق قیمت/تخفیف/رایگان)
  */
 class ProductPurchaseTest extends TestCase
@@ -26,12 +27,28 @@ class ProductPurchaseTest extends TestCase
         Storage::fake('local');
     }
 
-    public function test_guest_can_buy_free_product_without_any_input(): void
+    /** Task 102 — مهمان به صفحهٔ ورود هدایت می‌شود و خریدی ثبت نمی‌شود */
+    public function test_guest_is_redirected_to_login_and_no_purchase_is_created(): void
     {
         $product = $this->makeProduct(['is_free' => true, 'price' => 0]);
         $this->makeProductVersion($product);
 
         Livewire::test(ProductShow::class, ['slug' => $product->slug])
+            ->call('buy')
+            ->assertRedirect(route('shop.login', ['redirect' => url()->current()]));
+
+        $this->assertSame(0, ProductPurchase::count());
+    }
+
+    /** Task 102 — مشتری واردشده پروژهٔ رایگان را می‌گیرد؛ خرید به او وصل می‌شود */
+    public function test_customer_can_get_free_product_and_purchase_is_linked(): void
+    {
+        $product = $this->makeProduct(['is_free' => true, 'price' => 0]);
+        $this->makeProductVersion($product);
+        $customer = $this->makeCustomer();
+
+        Livewire::actingAs($customer, 'customer')
+            ->test(ProductShow::class, ['slug' => $product->slug])
             ->call('buy')
             ->assertRedirect(route('payment.result.product', ['purchase' => $p = ProductPurchase::first(), 'token' => $p->access_token]));
 
@@ -41,6 +58,7 @@ class ProductPurchaseTest extends TestCase
         $this->assertTrue($purchase->isPaid());
         $this->assertSame(0, $purchase->amount);
         $this->assertNull($purchase->discount_code_id);
+        $this->assertSame($customer->id, $purchase->customer_id);
 
         // شمارنده فروش محصول
         $this->assertSame(1, $product->fresh()->sales_count);
@@ -51,8 +69,10 @@ class ProductPurchaseTest extends TestCase
         // باگ رفع‌شده: کدِ تایپ‌شده نیمه‌کاره نباید جلوی دریافت رایگان را بگیرد
         $product = $this->makeProduct(['is_free' => true, 'price' => 0]);
         $this->makeProductVersion($product);
+        $customer = $this->makeCustomer();
 
-        Livewire::test(ProductShow::class, ['slug' => $product->slug])
+        Livewire::actingAs($customer, 'customer')
+            ->test(ProductShow::class, ['slug' => $product->slug])
             ->set('discountCode', 'LEFTOVER')
             ->call('buy')
             ->assertRedirect();
@@ -74,7 +94,8 @@ class ProductPurchaseTest extends TestCase
             'applies_packages' => false,
         ]);
 
-        Livewire::test(ProductShow::class, ['slug' => $product->slug])
+        Livewire::actingAs($this->makeCustomer(), 'customer')
+            ->test(ProductShow::class, ['slug' => $product->slug])
             ->set('discountCode', 'full100')
             ->call('applyDiscount')
             ->assertSet('appliedCode', 'FULL100')
