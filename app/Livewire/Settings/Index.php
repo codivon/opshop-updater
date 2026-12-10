@@ -157,10 +157,8 @@ class Index extends Component
         // پاک کردن کش تنظیمات (مطابق کنترلر قدیمی)
         Cache::forget('settings');
 
-        // کش کلیدهای sms_* (helper setting از کش ۶۰ثانیه‌ای استفاده می‌کند)
-        foreach (array_keys(self::GROUPS) as $key) {
-            Cache::forget('setting:'.$key);
-        }
+        // پاک‌سازی کش تنظیمات — Task 103: کل جدول یک‌جا کش می‌شود
+        settings_cache_flush();
 
         $this->toast('تنظیمات با موفقیت ذخیره شد.');
     }
@@ -236,7 +234,7 @@ class Index extends Component
         // ذخیره موقت پروکسی تا helper shaparak_proxy() آن را ببیند
         if ($proxy !== '') {
             Setting::set('payment_shaparak_proxy', $proxy, 'string', 'payments');
-            Cache::forget('setting:payment_shaparak_proxy');
+            settings_cache_flush();
         }
 
         $host = 'sep.shaparak.ir';

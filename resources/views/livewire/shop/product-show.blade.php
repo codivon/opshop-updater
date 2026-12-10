@@ -61,6 +61,18 @@
                             v{{ $product->latestVersion->version }}
                         </span>
                     @endif
+
+                    {{-- Task 103 — لایهٔ شیشه‌ای پیش‌نمایش آنلاین روی تصویر --}}
+                    @if($product->demo_url)
+                        <a href="{{ $product->demo_url }}" target="_blank" rel="noopener nofollow"
+                           class="absolute inset-0 z-10 flex items-center justify-center"
+                           aria-label="مشاهده پیش‌نمایش آنلاین {{ $product->name }}">
+                            <span class="inline-flex items-center gap-2 rounded-2xl bg-zinc-950/45 px-5 py-2.5 text-sm font-black text-white ring-1 ring-white/25 backdrop-blur-md transition-all duration-300 group-hover:scale-105 group-hover:bg-zinc-950/60 group-hover:ring-white/40">
+                                <x-icon name="external-link" class="size-4" />
+                                پیش‌نمایش آنلاین
+                            </span>
+                        </a>
+                    @endif
                 </div>
             </div>
 
@@ -152,6 +164,17 @@
                     {{ $product->name }}
                 </h1>
             </div>
+
+            {{-- Task 103 — دکمهٔ گرادیانی پیش‌نمایش آنلاین (فقط وقتی آدرس دمو ثبت شده) --}}
+            @if($product->demo_url)
+                <a href="{{ $product->demo_url }}" target="_blank" rel="noopener nofollow"
+                   class="group flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-l from-brand-600 to-violet-600 px-4 py-3.5 text-sm font-black text-white shadow-lg shadow-brand-500/25 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-violet-500/30"
+                   aria-label="مشاهده پیش‌نمایش آنلاین {{ $product->name }}">
+                    <x-icon name="eye" class="size-4" />
+                    مشاهده پیش‌نمایش آنلاین پروژه (دمو)
+                    <x-icon name="external-link" class="size-4 opacity-80 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+                </a>
+            @endif
 
             @if($product->short_description)
                 <p class="whitespace-pre-line rounded-2xl bg-white p-4 text-sm leading-7 text-zinc-600 ring-1 ring-zinc-200/80 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-700/60">

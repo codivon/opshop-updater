@@ -183,6 +183,81 @@
             @if($tab === 'dashboard')
                 <div class="space-y-6">
 
+                    {{-- آمار حساب شما — Task 103: بالای داشبورد (درخواست کاربر) — پکیج، پروژه، قالب، لایسنس فعال، مجموع خرید، اشتراک فعال --}}
+                    <section class="grid grid-cols-2 gap-4 sm:grid-cols-3" aria-label="آمار حساب شما">
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
+                                <x-icon name="package" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">پکیج خریده‌شده</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['purchases']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
+                                <x-icon name="rocket" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">پروژهٔ خریده‌شده</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['products']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
+                                <x-icon name="layout-template" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">قالب خریده‌شده</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['templates']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                                <x-icon name="shield-check" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">لایسنس فعال</p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['licenses']) }}</p>
+                            </div>
+                        </div>
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                                <x-icon name="wallet" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">مجموع خرید <span class="text-[10px]">(پکیج + پروژه + قالب + اشتراک)</span></p>
+                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ money($this->stats['spent']) }}</p>
+                            </div>
+                        </div>
+                        {{-- کارت اشتراک فعال --}}
+                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
+                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+                                <x-icon name="crown" class="size-5.5" />
+                            </span>
+                            <div class="min-w-0">
+                                @if($this->mySubscription)
+                                    <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
+                                    <p class="truncate text-sm font-black text-zinc-900 dark:text-zinc-50">{{ $this->mySubscription->plan?->name ?? 'اشتراک' }}</p>
+                                    @if($this->mySubscription->effective_expires_at)
+                                        @php($daysLeft = (int) floor(now()->diffInDays($this->mySubscription->effective_expires_at, false)))
+                                        <p class="mt-0.5 truncate text-[11px] font-bold {{ $daysLeft <= 7 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">
+                                            {{ $daysLeft >= 0 ? fa_num($daysLeft).' روز باقی‌مانده' : 'منقضی شده' }}
+                                        </p>
+                                    @else
+                                        <p class="mt-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">بدون محدودیت زمان</p>
+                                    @endif
+                                @else
+                                    <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
+                                    <a href="{{ route('shop.subscriptions') }}" wire:navigate class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline dark:text-brand-400">
+                                        اشتراکی ندارید — مشاهده طرح‌ها
+                                        <x-icon name="chevron-left" class="size-3" />
+                                    </a>
+                                @endif
+                            </div>
+                        </div>
+                    </section>
+
     <section class="card overflow-hidden p-0" x-data="{ copied: false }" aria-labelledby="update-code-title">
         <div class="grid lg:grid-cols-5">
 
@@ -390,80 +465,6 @@
         </section>
     @endif
 
-                    {{-- آمار پنل — طبق تصویر کاربر: پکیج، پروژه، قالب، لایسنس فعال، مجموع خرید، اشتراک فعال --}}
-                    <section class="grid grid-cols-2 gap-4 sm:grid-cols-3" aria-label="آمار حساب شما">
-                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-100 text-brand-600 dark:bg-brand-500/15 dark:text-brand-400">
-                                <x-icon name="package" class="size-5.5" />
-                            </span>
-                            <div class="min-w-0">
-                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">پکیج خریده‌شده</p>
-                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['purchases']) }}</p>
-                            </div>
-                        </div>
-                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400">
-                                <x-icon name="rocket" class="size-5.5" />
-                            </span>
-                            <div class="min-w-0">
-                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">پروژهٔ خریده‌شده</p>
-                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['products']) }}</p>
-                            </div>
-                        </div>
-                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-400">
-                                <x-icon name="layout-template" class="size-5.5" />
-                            </span>
-                            <div class="min-w-0">
-                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">قالب خریده‌شده</p>
-                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['templates']) }}</p>
-                            </div>
-                        </div>
-                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
-                                <x-icon name="shield-check" class="size-5.5" />
-                            </span>
-                            <div class="min-w-0">
-                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">لایسنس فعال</p>
-                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ fa_num($this->stats['licenses']) }}</p>
-                            </div>
-                        </div>
-                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
-                                <x-icon name="wallet" class="size-5.5" />
-                            </span>
-                            <div class="min-w-0">
-                                <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">مجموع خرید <span class="text-[10px]">(پکیج + پروژه + قالب + اشتراک)</span></p>
-                                <p class="text-xl font-black tabular-nums text-zinc-900 dark:text-zinc-50">{{ money($this->stats['spent']) }}</p>
-                            </div>
-                        </div>
-                        {{-- کارت اشتراک فعال --}}
-                        <div class="card flex items-center gap-3 p-4 sm:gap-4 sm:p-5">
-                            <span class="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
-                                <x-icon name="crown" class="size-5.5" />
-                            </span>
-                            <div class="min-w-0">
-                                @if($this->mySubscription)
-                                    <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
-                                    <p class="truncate text-sm font-black text-zinc-900 dark:text-zinc-50">{{ $this->mySubscription->plan?->name ?? 'اشتراک' }}</p>
-                                    @if($this->mySubscription->effective_expires_at)
-                                        @php($daysLeft = (int) floor(now()->diffInDays($this->mySubscription->effective_expires_at, false)))
-                                        <p class="mt-0.5 truncate text-[11px] font-bold {{ $daysLeft <= 7 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400' }}">
-                                            {{ $daysLeft >= 0 ? fa_num($daysLeft).' روز باقی‌مانده' : 'منقضی شده' }}
-                                        </p>
-                                    @else
-                                        <p class="mt-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400">بدون محدودیت زمان</p>
-                                    @endif
-                                @else
-                                    <p class="truncate text-xs text-zinc-500 dark:text-zinc-400">اشتراک فعال</p>
-                                    <a href="{{ route('shop.subscriptions') }}" wire:navigate class="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-brand-600 hover:underline dark:text-brand-400">
-                                        اشتراکی ندارید — مشاهده طرح‌ها
-                                        <x-icon name="chevron-left" class="size-3" />
-                                    </a>
-                                @endif
-                            </div>
-                        </div>
-                    </section>
                 </div>
             @endif
 

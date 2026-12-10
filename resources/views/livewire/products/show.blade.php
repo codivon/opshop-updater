@@ -101,6 +101,20 @@
                             <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">نامک</dt>
                             <dd class="font-mono text-xs text-zinc-700 dark:text-zinc-300" dir="ltr">{{ $product->slug }}</dd>
                         </div>
+
+                        <div class="flex items-center justify-between gap-4">
+                            <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">پیش‌نمایش آنلاین</dt>
+                            <dd class="font-bold">
+                                @if($product->demo_url)
+                                    <a href="{{ $product->demo_url }}" target="_blank" rel="noopener nofollow" class="inline-flex items-center gap-1 text-brand-600 transition-colors hover:text-brand-700 dark:text-brand-400">
+                                        مشاهده دمو
+                                        <x-icon name="external-link" class="size-3.5" />
+                                    </a>
+                                @else
+                                    —
+                                @endif
+                            </dd>
+                        </div>
                         <div class="flex items-center justify-between gap-4">
                             <dt class="shrink-0 text-zinc-500 dark:text-zinc-400">قیمت پایه</dt>
                             <dd class="font-bold tabular-nums">{{ $product->is_free ? 'رایگان' : money($product->price) }}</dd>

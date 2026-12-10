@@ -60,9 +60,7 @@ class SeoSettings extends Component
             Setting::set($key, $value, 'string', Seo::group($key));
         }
 
-        foreach (array_keys(Seo::DEFAULTS) as $key) {
-            Cache::forget('setting:'.$key);
-        }
+        settings_cache_flush();
 
         Cache::forget('settings');
         Cache::forget('seo:sitemap');

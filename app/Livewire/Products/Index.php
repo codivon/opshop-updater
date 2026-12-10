@@ -47,6 +47,7 @@ class Index extends Component
         'is_free' => false,
         'status' => Product::STATUS_DRAFT,
         'sort_order' => 0,
+        'demo_url' => '',
     ];
 
     protected function rules(): array
@@ -62,6 +63,7 @@ class Index extends Component
             'form.is_free' => ['boolean'],
             'form.status' => ['required', 'in:draft,active,archived'],
             'form.sort_order' => ['nullable', 'integer', 'min:0', 'max:9999'],
+            'form.demo_url' => ['nullable', 'url', 'max:500'],
 
             // سئوی اختصاصی محصول (Task 82)
             'form.meta_title' => ['nullable', 'string', 'max:200'],
@@ -72,6 +74,7 @@ class Index extends Component
 
     protected $messages = [
         'form.name.required' => 'نام محصول الزامی است.',
+        'form.demo_url.url' => 'آدرس دمو معتبر نیست — یک لینک کامل مثل https://demo.example.com وارد کنید.',
         'form.status.required' => 'وضعیت محصول الزامی است.',
         'thumbnailFile.image' => 'فایل تصویر شاخص معتبر نیست.',
         'thumbnailFile.max' => 'حجم تصویر شاخص حداکثر ۳ مگابایت.',
@@ -113,6 +116,7 @@ class Index extends Component
             'is_free' => false,
             'status' => Product::STATUS_DRAFT,
             'sort_order' => 0,
+            'demo_url' => '',
             'meta_title' => '',
             'meta_description' => '',
         ];
@@ -138,6 +142,7 @@ class Index extends Component
             'is_free' => $product->is_free,
             'status' => $product->status,
             'sort_order' => $product->sort_order,
+            'demo_url' => (string) ($product->demo_url ?? ''),
             'meta_title' => (string) $product->meta_title,
             'meta_description' => (string) $product->meta_description,
         ];
@@ -161,6 +166,7 @@ class Index extends Component
             'sort_order' => (int) ($data['form']['sort_order'] ?? 0),
             'meta_title' => $data['form']['meta_title'] ?: null,
             'meta_description' => $data['form']['meta_description'] ?: null,
+            'demo_url' => trim((string) ($data['form']['demo_url'] ?? '')) ?: null,
         ];
 
         // پروژه‌ی رایگان قیمت ندارد

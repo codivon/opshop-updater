@@ -75,6 +75,11 @@ Route::get('shop/packages', PackagesIndex::class)->name('shop.packages');
 Route::get('shop/products', ProductsIndex::class)->name('shop.products');
 Route::get('shop/templates', TemplatesIndex::class)->name('shop.templates');
 
+// Task 103 — میان‌برهای سئو: مسیرهای کوتاه قدیمی به مسیرهای واقعی فروشگاه
+Route::get('/templates', fn () => redirect()->route('shop.templates', [], 301));
+Route::get('/products', fn () => redirect()->route('shop.products', [], 301));
+Route::get('/projects', fn () => redirect()->route('shop.products', [], 301));
+
 // قالب‌های قابل‌فروش (خرید مهمان بدون ثبت‌نام — مانند محصولات)
 Route::get('templates/{slug}', TemplateShow::class)->name('shop.template');
 // Task 85 — امنیت: توکن محرمانهٔ هر خرید در مسیر الزامی است (بدون آن 404)

@@ -8,19 +8,40 @@ use Morilog\Jalali\Jalalian;
 
 if (! function_exists('setting')) {
     /**
-     * خواندن تنظیمات از جدول settings (با کش ۶۰ ثانیه‌ای).
+     * خواندن تنظیمات از جدول settings — Task 103: کل جدول یک‌جا کش می‌شود
+     * (کش ۶۰ دقیقه‌ای + مموایزِ درخواست) تا هر فراخوانی setting() دیگر
+     * کوئری نزند. پاک‌سازی با settings_cache_flush().
+     *
+     * رفتار قدیمی حفظ شده: کلید غایب یا مقدار NULL در دیتابیس → $default.
      */
     function setting(string $key, mixed $default = null): mixed
     {
-        try {
-            return Cache::remember(
-                'setting:'.$key,
-                60,
-                fn () => Setting::query()->where('key', $key)->value('value')
-            ) ?? $default;
-        } catch (Throwable) {
-            return $default;
+        if (app()->bound('weblak.settings')) {
+            $settings = app('weblak.settings');
+        } else {
+            $settings = Cache::remember('settings:all', now()->addMinutes(60), function () {
+                try {
+                    return Setting::query()->pluck('value', 'key')->all();
+                } catch (Throwable $e) {
+                    return [];
+                }
+            });
+            app()->instance('weblak.settings', $settings);
         }
+
+        // ?? (نه array_key_exists) تا مقدار NULL ذخیره‌شده هم مثل قبل → $default
+        return $settings[$key] ?? $default;
+    }
+}
+
+if (! function_exists('settings_cache_flush')) {
+    /**
+     * Task 103 — پاک‌سازی کش تنظیمات (کل جدول یک‌جا کش می‌شود؛ این هلپر در همهٔ جاهای قبلی forget باید صدا زده شود).
+     */
+    function settings_cache_flush(): void
+    {
+        Cache::forget('settings:all');
+        app()->forgetInstance('weblak.settings');
     }
 }
 

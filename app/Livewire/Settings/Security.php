@@ -74,10 +74,8 @@ class Security extends Component
             Setting::set($key, (string) $value, 'string', Features::group($key));
         }
 
-        // پاک‌سازی کش تنظیمات (helper setting از کش ۶۰ثانیه‌ای می‌خواند)
-        foreach (array_keys(Features::DEFAULTS) as $key) {
-            Cache::forget('setting:'.$key);
-        }
+        // پاک‌سازی کش تنظیمات — Task 103: کل جدول یک‌جا کش می‌شود
+        settings_cache_flush();
         Cache::forget('settings');
 
         $this->toast('تنظیمات امنیت و امکانات ذخیره شد.');

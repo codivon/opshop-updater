@@ -20,23 +20,10 @@
 <!DOCTYPE html>
 <html lang="fa" dir="rtl" class="h-full">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="csrf-token" content="{{ csrf_token() }}">
-    <title>{{ $seo['title'] }}</title>
-
-    <x-seo-head :seo="$seo" :siteSchemas="\App\Support\Seo::siteSchemas()" />
-
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-
-    <script>
-        // Apply theme before first paint to avoid a flash.
-        window.initDarkMode && window.initDarkMode();
-    </script>
-
-    {{-- ============ Google Analytics (Task 102 — از پنل سئو) ============
+    {{-- ============ Google Analytics (Task 103 — از پنل سئو؛ بلافاصله بعد از <head> طبق راهنمای گوگل) ============
          یا شناسهٔ اندازه‌گیری (G-/GTM-) که تگ آن اینجا ساخته می‌شود،
-         یا snippet کامل <script> که کاربر از پنل گوگل کپی کرده — هر دو پشتیبانی می‌شوند. --}}
+         یا snippet کامل <script> که کاربر از پنل گوگل کپی کرده — هر دو پشتیبانی می‌شوند.
+         هر دو اسکریپت async هستند و رندر صفحه را مسدود نمی‌کنند. --}}
     @php($gaTag = \App\Support\Seo::str('seo_google_analytics'))
     @if($gaTag !== '')
         @if(str_contains($gaTag, '<script'))
@@ -50,6 +37,19 @@
             @endif
         @endif
     @endif
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>{{ $seo['title'] }}</title>
+
+    <x-seo-head :seo="$seo" :siteSchemas="\App\Support\Seo::siteSchemas()" />
+
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <script>
+        // Apply theme before first paint to avoid a flash.
+        window.initDarkMode && window.initDarkMode();
+    </script>
 
     {{--
         Storefront-only styles: گرادیان‌های اختصاصی فروشگاه.

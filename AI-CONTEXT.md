@@ -492,3 +492,10 @@ admin-panel/
 - (۷۱) 🆕 Task 87 — **متا JSON هرگز برای کوئری‌های کالکسیون/دیتابیس** استفاده نشود (`where('meta->x->y', true)` بین SQLite/MySQL ناسازگار است؛ json_unquote(JSON true) = 'true' رشته‌ای نه ۱) — برای وضعیت‌های قابل‌کوئری، ستون اختصاصی بسازید (الگوی مایگریشن reserved_* Task 87).
 - (۷۲) 🆕 Task 87 — لایسنس/اشتراکِ «مبدا» هنگام فعال‌سازی رزرو ممکن است هنوز وضعیت active داشته باشد (کالکسیون دقیقاً سر مرز انقضا اجرا می‌شود) → چکِ «لایسنس/اشتراک فعالِ موجود» در RenewalService باید رکورد مبدا را استثنا کند (`reserved_source_license_id` / `meta.renewal.source_subscription_id`) وگرنه رزرو هرگز فعال نمی‌شود.
 - (۷۳) 🆕 Task 87 — `diffInDays` در Carbon 3 شناور است؛ با «حالا +۵۰ روز» floor می‌شود ۴۹ — در پیام‌ها/تست‌ها روی «۵ روز مانده» و بازه‌ها شرط بگذارید نه عدد دقیق.
+
+### 🆕 Task 103 — سرعت + دموی محصول + GA زیر <head>
+- **کش تنظیمات**: `setting()` حالا کل جدول settings را یک‌جا زیر کلید کش `settings:all` (TTL ۶۰ دقیقه، درایور file) نگه می‌دارد + مموایز درخواستی (app instance `weblak.settings`). اعتبار سنجی/نگارش تنظیمات باید `settings_cache_flush()` صدا بزند — observer مدل Setting (saved/deleted) خودش این کار را می‌کند. `Cache::forget('setting:'.$key)` قدیمی دیگر بی‌اثر است.
+- **درایورهای سرعت روی هاست**: .env.example حالا CACHE_STORE=file و SESSION_DRIVER=file دارد (database روی هاست اشتراکی کند بود). اگر .env هاست قدیمی است، این دو کلید را دستی به file تغییر دهید + `php artisan optimize`.
+- **فیلد demo_url برای محصولات**: مثل قالب‌ها — مایگریشن + فرم مودال پنل + دو دکمهٔ پیش‌نمایش در تک‌صفحهٔ فروشگاه.
+- **GA**: تگ بلافاصله بعد از `<head>` تزریق می‌شود (طبق راهنمای گوگل)، async.
+- **ریدایرکت‌های سئو**: /templates، /products، /projects → مسیرهای /shop/...

@@ -163,6 +163,11 @@
                 </x-field>
             </div>
 
+            {{-- Task 103 — آدرس دموی محصول (پیش‌نمایش آنلاین) --}}
+            <x-field label="آدرس دمو (پیش‌نمایش آنلاین)" for="form.demo_url" hint="اختیاری — اگر پر شود در تک‌صفحهٔ فروشگاه دو دکمهٔ «پیش‌نمایش آنلاین» (روی تصویر و در ستون اطلاعات) نمایش داده می‌شود">
+                <x-input id="form.demo_url" wire:model="form.demo_url" type="url" dir="ltr" class="text-start" placeholder="https://demo.example.com/my-project" />
+            </x-field>
+
             <x-field label="توضیح کوتاه" for="form.short_description" hint="حداکثر ۱۰٬۰۰۰ کاراکتر — در کارت فروشگاه نمایش داده می‌شود">
                 <x-textarea id="form.short_description" wire:model="form.short_description" rows="3" placeholder="خلاصه‌ای از محصول…" />
             </x-field>
