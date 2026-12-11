@@ -1,15 +1,23 @@
 <?php
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Api\UpdateController;
+
 use App\Http\Controllers\Api\ApiPackageController;
-use App\Http\Controllers\Api\ApiPaymentCallbackController;
 use App\Http\Controllers\Api\ApiPackageDownloadController;
+use App\Http\Controllers\Api\ApiPaymentCallbackController;
 use App\Http\Controllers\Api\ApiSubscriptionController;
 use App\Http\Controllers\Api\ApiTemplateController;
 use App\Http\Controllers\Api\ApiTemplateDownloadController;
-// سقف ۱۲۰ درخواست در دقیقه برای هر IP روی کل API (ضد DDoS/جست‌وجوی کد؛
-// کلاینت‌های آپدیت‌سنتر به‌راحتی زیر این سقف می‌مانند)
-Route::prefix('v1')->name('api.')->middleware('throttle:120,1')->group(function () {
+use App\Http\Controllers\Api\UpdateController;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * Task 105 — تفکیک سقف نرخ بر اساس نوع اندپوینت برای تحمل ~۱۰۰۰ فروشگاه:
+ *  - خواندنی‌ها (لیست/جزئیات/بررسی آپدیت/مانیفست): 600 در دقیقه برای هر IP
+ *    (۱۰۰۰ فروشگاه × بررسی آپدیت هر ۵ دقیقه ≈ ۲۰۰ درخواست/دقیقه متوسط؛ NAT
+ *    فروشگاه‌ها هم در نظر گرفته شده)
+ *  - نوشتنی‌ها (خرید/verify/ساخت لینک دانلود): 60 در دقیقه — عملیات سنگین/حساس
+ *  - کال‌بک درگاه: 120 در دقیقه
+ */
+Route::prefix('v1')->name('api.')->middleware('throttle:600,1')->group(function () {
 
     Route::get('/check-update', [UpdateController::class, 'check'])->name('update.check');
     Route::get('/download-update/{updateId}', [UpdateController::class, 'download'])->name('update.download');
@@ -17,8 +25,8 @@ Route::prefix('v1')->name('api.')->middleware('throttle:120,1')->group(function 
     // --- طرح‌های اشتراک (Subscription Plans) ---
     Route::name('subscriptions.')->group(function () {
         Route::get('/subscription-plans', [ApiSubscriptionController::class, 'index'])->name('plans.index');
-        Route::post('/subscription-plans/{slug}/purchase', [ApiSubscriptionController::class, 'purchase'])->name('plans.purchase');
-        Route::post('/subscriptions/payments/{transactionId}/verify', [ApiSubscriptionController::class, 'verifyPayment'])->name('payments.verify');
+        Route::post('/subscription-plans/{slug}/purchase', [ApiSubscriptionController::class, 'purchase'])->middleware('throttle:60,1')->name('plans.purchase');
+        Route::post('/subscriptions/payments/{transactionId}/verify', [ApiSubscriptionController::class, 'verifyPayment'])->middleware('throttle:60,1')->name('payments.verify');
         Route::get('/my-subscriptions', [ApiSubscriptionController::class, 'mySubscriptions'])->name('mine');
     });
 
@@ -27,30 +35,28 @@ Route::prefix('v1')->name('api.')->middleware('throttle:120,1')->group(function 
 
     Route::name('packages.')->group(function () {
 
-
         // --- لیست و جزئیات ---
         Route::get('/packages', [ApiPackageController::class, 'index'])->name('index');
         Route::get('/packages/{slug}', [ApiPackageController::class, 'show'])->name('show');
 
         // --- خرید و پرداخت ---
-        Route::post('/packages/{slug}/purchase', [ApiPackageController::class, 'purchase'])->name('purchase');
-        Route::post('/payments/{transactionId}/verify', [ApiPackageController::class, 'verifyPayment'])->name('verify');
+        Route::post('/packages/{slug}/purchase', [ApiPackageController::class, 'purchase'])->middleware('throttle:60,1')->name('purchase');
+        Route::post('/payments/{transactionId}/verify', [ApiPackageController::class, 'verifyPayment'])->middleware('throttle:60,1')->name('verify');
 
         // --- کال‌بک درگاه shetabit (کاربر از درگاه اینجا برمی‌گرده) ---
-        Route::get('/payments/callback', [ApiPaymentCallbackController::class, 'callback'])
+        Route::get('/payments/callback', [ApiPaymentCallbackController::class, 'callback'])->middleware('throttle:120,1')
             ->name('payment.callback');
-        Route::post('/payments/callback', [ApiPaymentCallbackController::class, 'callback'])
+        Route::post('/payments/callback', [ApiPaymentCallbackController::class, 'callback'])->middleware('throttle:120,1')
             ->name('payment.callback.post');
 
         // --- لایسنس ---
-        Route::post('/packages/{slug}/verify-license', [ApiPackageController::class, 'verifyLicense'])->name('verify-license');
+        Route::post('/packages/{slug}/verify-license', [ApiPackageController::class, 'verifyLicense'])->middleware('throttle:60,1')->name('verify-license');
 
         // مانیفست یکپارچگی فایل‌ها (module.lock) — سخت‌سازی امنیتی فاز ۱
         Route::get('/packages/{slug}/manifest', [ApiPackageController::class, 'manifest'])->name('manifest');
 
         // --- آپدیت ---
         Route::get('/packages/{slug}/check-update', [ApiPackageController::class, 'checkUpdate'])->name('check-update');
-
 
         // --- دانلود ---
         // لینک مستقیم یک‌بارمصرف (خروجی download-url) — با یا بدون هدرهای احراز کار می‌کند
@@ -60,7 +66,7 @@ Route::prefix('v1')->name('api.')->middleware('throttle:120,1')->group(function 
         Route::get('/packages/{slug}/download', [ApiPackageDownloadController::class, 'downloadBySlug'])->name('download.direct');
 
         // ساخت لینک دانلود یک‌بارمصرف ۱۵دقیقه‌ای برای پکیج خریداری‌شده — قابل قراردادن در href
-        Route::post('/packages/{slug}/download-url', [ApiPackageDownloadController::class, 'issueDownloadUrl'])->name('download.url');
+        Route::post('/packages/{slug}/download-url', [ApiPackageDownloadController::class, 'issueDownloadUrl'])->middleware('throttle:60,1')->name('download.url');
 
     });
 
@@ -72,8 +78,8 @@ Route::prefix('v1')->name('api.')->middleware('throttle:120,1')->group(function 
         Route::get('/templates/{slug}', [ApiTemplateController::class, 'show'])->name('show');
 
         // --- خرید و پرداخت ---
-        Route::post('/templates/{slug}/purchase', [ApiTemplateController::class, 'purchase'])->name('purchase');
-        Route::post('/templates/payments/{transactionId}/verify', [ApiTemplateController::class, 'verifyPayment'])->name('verify');
+        Route::post('/templates/{slug}/purchase', [ApiTemplateController::class, 'purchase'])->middleware('throttle:60,1')->name('purchase');
+        Route::post('/templates/payments/{transactionId}/verify', [ApiTemplateController::class, 'verifyPayment'])->middleware('throttle:60,1')->name('verify');
 
         // --- آپدیت ---
         Route::get('/templates/{slug}/check-update', [ApiTemplateController::class, 'checkUpdate'])->name('check-update');
@@ -86,7 +92,7 @@ Route::prefix('v1')->name('api.')->middleware('throttle:120,1')->group(function 
         Route::get('/templates/{slug}/download', [ApiTemplateDownloadController::class, 'downloadBySlug'])->name('download.direct');
 
         // ساخت لینک دانلود یک‌بارمصرف ۱۵دقیقه‌ای برای قالب خریداری‌شده — قابل قراردادن در href
-        Route::post('/templates/{slug}/download-url', [ApiTemplateDownloadController::class, 'issueDownloadUrl'])->name('download.url');
+        Route::post('/templates/{slug}/download-url', [ApiTemplateDownloadController::class, 'issueDownloadUrl'])->middleware('throttle:60,1')->name('download.url');
 
     });
 

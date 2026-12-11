@@ -74,6 +74,7 @@ class SeoSettings extends Component
         'seo_ai_googleextended', 'seo_ai_metaexternalagent', 'seo_ai_applebotextended',
         'seo_ai_bytespider', 'seo_ai_ccbot',
         'seo_sitemap_enabled', 'seo_llms_enabled', 'seo_schema_enabled',
+        'fpc_enabled',
     ];
 
     protected function rules(): array
@@ -95,6 +96,9 @@ class SeoSettings extends Component
 
             // Task 102 — تگ Google Analytics (شناسه یا snippet کامل)
             'form.seo_google_analytics' => $max(1500),
+
+            // Task 105 — سرعت: کش صفحهٔ کامل
+            'form.fpc_ttl' => ['required', 'integer', 'in:300,600,900,1800,3600'],
 
             'form.seo_page_home_title' => $max(120),
             'form.seo_page_home_desc' => $max(500),

@@ -11,6 +11,7 @@
         "laravel/tinker": "^3.0",
         "laravel/ui": "*",
         "livewire/livewire": "^3.0",
+        "minishlink/web-push": "^11.0",
         "morilog/jalali": "^3.5",
         "shetabit/payment": "^7.0"
     },

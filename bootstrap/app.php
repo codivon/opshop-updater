@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CheckMaintenance;
+use App\Http\Middleware\FullPageCache;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SeparateAdminSession;
 use Illuminate\Foundation\Application;
@@ -30,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // هدرهای امنیتی روی همهٔ پاسخ‌ها (وب + API): ضدکلیک‌جک، nosniff و…
         // (کلید اصلی + HSTS از پنل «امنیت و امکانات»)
         $middleware->append(SecurityHeaders::class);
+
+        // Task 105 — کش صفحهٔ کامل صفحات عمومی فروشگاه برای مهمان‌ها (انتهای گروه web:
+        // بعد از session/csrf اجرا می‌شود تا سشن و توکن در دسترس باشد؛ short-circuit روی HIT)
+        $middleware->web(append: FullPageCache::class);
 
         // حالت تعمیر و نگهداری — پنل/پرداخت/API همیشه باز می‌مانند
         $middleware->append(CheckMaintenance::class);

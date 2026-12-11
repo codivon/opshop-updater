@@ -13,6 +13,7 @@ use App\Models\TemplateVersion;
 use App\Services\PackageApiAuthService;
 use App\Services\PaymentService;
 use App\Services\SubscriptionService;
+use App\Support\ApiCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -51,62 +52,75 @@ class ApiTemplateController extends Controller
         try {
             $customer = $this->authService->authenticate($request);
 
-            // 🚩 گیت اشتراک بر اساس پروژه (Task 94 — همان الگوی لیست پکیج‌ها):
-            // پکیج‌های پروژه‌های دارای اشتراکِ فعال → projectIds؛ قالب‌ها فقط از همین پروژه‌ها
-            $projectIds = $this->subscriptionProjectIds($customer);
+            // Task 105 — سقف per_page + کش پاسخ ۶۰ ثانیه‌ای (نسل محتوا/مشتری)
+            $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+            $page = max(1, (int) $request->input('page', 1));
 
-            if ($projectIds->isEmpty()) {
-                return response()->json([
-                    'data' => [],
-                    'meta' => [
-                        'current_page' => 1,
-                        'last_page' => 1,
-                        'total' => 0,
-                        'per_page' => (int) $request->input('per_page', 15),
-                    ],
-                    'gateways' => $this->presentGateways(),
-                ]);
-            }
+            $payload = ApiCache::remember('templates-index', $customer->id, $request->query(), 60,
+                fn () => $this->indexPayload($customer, $perPage, $page, $request));
 
-            // activeImages: گالری تصاویر فعال — برای نمایش تصاویر قالب در سایت خریدار
-            $templates = Template::with(['latestVersion', 'category.parent', 'activeImages', 'project:id,name,slug'])
-                // تعداد خریدهای پرداخت‌شدهٔ هر قالب (چند نفر استفاده می‌کنند/خریده‌اند) — درخواست کاربر برای API
-                ->withCount(['purchases as purchases_count' => fn ($q) => $q->where('status', TemplatePurchase::STATUS_PAID)])
-                ->where('status', Template::STATUS_ACTIVE)
-                ->whereIn('project_id', $projectIds)
-                // قالب‌های واگذارشده (خرید اختصاصی) از فهرست API حذف می‌شوند — مثل فروشگاه
-                ->where('is_sold_exclusively', false)
-                ->when($request->filled('search'), function ($q) use ($request) {
-                    $search = $request->search;
-                    $q->where(fn ($sq) => $sq->where('name', 'like', "%{$search}%")
-                        ->orWhere('slug', 'like', "%{$search}%"));
-                })
-                ->when($request->filled('category'), fn ($q) => $q->where('category_id', $request->category))
-                ->orderByDesc('created_at')
-                ->paginate($request->input('per_page', 15));
-
-            // خریدهای پرداخت‌شده‌ی این مشتری برای قالب‌های همین صفحه (یک کوئری)
-            $paidPurchaseIds = $this->paidPurchaseIdsFor(
-                $customer,
-                $templates->getCollection()->pluck('id')->all()
-            );
-
-            return response()->json([
-                'data' => $templates->getCollection()
-                    ->map(fn (Template $template) => $this->appendPurchaseInfo($template, $paidPurchaseIds))
-                    ->values(),
-                'meta' => [
-                    'current_page' => $templates->currentPage(),
-                    'last_page' => $templates->lastPage(),
-                    'total' => $templates->total(),
-                    'per_page' => $templates->perPage(),
-                ],
-                // درگاه‌های فعال — برای نمایش کارت انتخاب درگاه در فروشگاه خریدار
-                'gateways' => $this->presentGateways(),
-            ]);
+            return response()->json($payload);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], exception_status($e, 403));
         }
+    }
+
+    /** ساخت payload لیست قالب‌ها — در ApiCache::remember صدا زده می‌شود */
+    private function indexPayload($customer, int $perPage, int $page, Request $request): array
+    {
+        // 🚩 گیت اشتراک بر اساس پروژه (Task 94 — همان الگوی لیست پکیج‌ها):
+        // پکیج‌های پروژه‌های دارای اشتراکِ فعال → projectIds؛ قالب‌ها فقط از همین پروژه‌ها
+        $projectIds = $this->subscriptionProjectIds($customer);
+
+        if ($projectIds->isEmpty()) {
+            return [
+                'data' => [],
+                'meta' => [
+                    'current_page' => 1,
+                    'last_page' => 1,
+                    'total' => 0,
+                    'per_page' => $perPage,
+                ],
+                'gateways' => $this->presentGateways(),
+            ];
+        }
+
+        // activeImages: گالری تصاویر فعال — برای نمایش تصاویر قالب در سایت خریدار
+        $templates = Template::with(['latestVersion', 'category.parent', 'activeImages', 'project:id,name,slug'])
+            // تعداد خریدهای پرداخت‌شدهٔ هر قالب (چند نفر استفاده می‌کنند/خریده‌اند) — درخواست کاربر برای API
+            ->withCount(['purchases as purchases_count' => fn ($q) => $q->where('status', TemplatePurchase::STATUS_PAID)])
+            ->where('status', Template::STATUS_ACTIVE)
+            ->whereIn('project_id', $projectIds)
+            // قالب‌های واگذارشده (خرید اختصاصی) از فهرست API حذف می‌شوند — مثل فروشگاه
+            ->where('is_sold_exclusively', false)
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+                $q->where(fn ($sq) => $sq->where('name', 'like', "%{$search}%")
+                    ->orWhere('slug', 'like', "%{$search}%"));
+            })
+            ->when($request->filled('category'), fn ($q) => $q->where('category_id', $request->category))
+            ->orderByDesc('created_at')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        // خریدهای پرداخت‌شده‌ی این مشتری برای قالب‌های همین صفحه (یک کوئری)
+        $paidPurchaseIds = $this->paidPurchaseIdsFor(
+            $customer,
+            $templates->getCollection()->pluck('id')->all()
+        );
+
+        return [
+            'data' => $templates->getCollection()
+                ->map(fn (Template $template) => $this->appendPurchaseInfo($template, $paidPurchaseIds))
+                ->values(),
+            'meta' => [
+                'current_page' => $templates->currentPage(),
+                'last_page' => $templates->lastPage(),
+                'total' => $templates->total(),
+                'per_page' => $templates->perPage(),
+            ],
+            // درگاه‌های فعال — برای نمایش کارت انتخاب درگاه در فروشگاه خریدار
+            'gateways' => $this->presentGateways(),
+        ];
     }
 
     /* ===================================================================

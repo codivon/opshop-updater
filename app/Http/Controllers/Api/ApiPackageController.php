@@ -21,6 +21,7 @@ use App\Services\PaymentService;
 use App\Services\RenewalService;
 use App\Services\Sms\SmsManager;
 use App\Services\SubscriptionService;
+use App\Support\ApiCache;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -51,66 +52,84 @@ class ApiPackageController extends Controller
         try {
             $customer = $this->authService->authenticate($request);
 
-            // پکیج‌های مرتبط با پروژه‌های این مشتری
-            $projectIds = $customer->subscriptions()
-                ->where('status', 'active')
-                ->where('payment_status', 'paid')
-                ->where(function ($q) {
-                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                })
-                ->pluck('project_id')
-                ->unique();
+            // Task 105 — سقف per_page: هیچ کلاینتی حق ندارد یک صفحهٔ ۱۰۰k ردیفی بخواهد
+            $perPage = min(100, max(1, (int) $request->input('per_page', 15)));
+            $page = max(1, (int) $request->input('page', 1));
 
-            // فقط تصاویر فعالِ گالری در API ارسال می‌شود (کلید images حفظ شده است)
-            $packages = Package::with(['latestVersion', 'activePricingPlans',
-                'images' => fn ($q) => $q->where('is_active', true), 'categoryModel.parent'])
-                // تعداد خریدهای پرداخت‌شدهٔ هر پکیج (چند نفر خریده‌اند) — درخواست کاربر برای API
-                ->withCount(['purchases as purchases_count' => fn ($q) => $q->where('status', PackagePurchase::STATUS_PAID)])
-                ->whereIn('project_id', $projectIds)
-                ->where('status', Package::STATUS_ACTIVE)
-                ->when($request->filled('search'), function ($q) use ($request) {
-                    $search = $request->search;
-                    $q->where(fn ($sq) => $sq->where('name', 'like', "%{$search}%")
-                        ->orWhere('slug', 'like', "%{$search}%"));
-                })
-                ->when($request->filled('category'), fn ($q) => $q->where('category', $request->category))
-                ->orderByDesc('created_at')
-                ->paginate($request->input('per_page', 15));
+            // Task 105 — کش پاسخ ۶۰ ثانیه‌ای با نسل‌های محتوا/مشتری:
+            // ۱۰۰۰ فروشگاهی که لیست را می‌خوانند فقط یک کوئری واقعی در دقیقه تولید می‌کنند.
+            $payload = ApiCache::remember('packages-index', $customer->id, $request->query(), 60, function () use ($customer, $perPage, $page, $request) {
+                return $this->indexPayload($customer, $perPage, $page, $request);
+            });
 
-            // لایسنس‌های فعالِ این مشتری برای پکیج‌های همین صفحه (یک کوئری)
-            $licenses = $this->activeLicensesFor(
-                $customer,
-                $packages->getCollection()->pluck('id')->all()
-            );
-
-            // اشتراک فعالِ طرح‌محور مشتری + نقشه پکیج‌های پوشش‌داده‌شده (یک کوئری)
-            [$coverage, $summarySubscription] = $this->subscriptionCoverage($customer);
-
-            return response()->json([
-                'data' => $packages->getCollection()->map(function (Package $package) use ($licenses, $coverage) {
-                    $license = $licenses->get($package->id);
-                    $covered = $coverage[$package->id] ?? null;
-
-                    return $this->appendPurchaseInfo(
-                        $package,
-                        $license,
-                        $covered ? $this->subscriptionInfoFor($covered['subscription'], $package, $license) : null
-                    );
-                })->values(),
-                'meta' => [
-                    'current_page' => $packages->currentPage(),
-                    'last_page' => $packages->lastPage(),
-                    'total' => $packages->total(),
-                    'per_page' => $packages->perPage(),
-                ],
-                // درگاه‌های فعال — برای نمایش کارت انتخاب درگاه در فروشگاه خریدار
-                'gateways' => $this->presentGateways(),
-                // خلاصه اشتراک فعالِ طرح‌محور (کنار meta)
-                'subscription_summary' => $this->subscriptionSummary($summarySubscription),
-            ]);
+            return response()->json($payload);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], exception_status($e, 403));
         }
+    }
+
+    /** ساخت payload لیست — در ApiCache::remember صدا زده می‌شود */
+    private function indexPayload(Customer $customer, int $perPage, int $page, Request $request): array
+    {
+
+        // پکیج‌های مرتبط با پروژه‌های این مشتری
+        $projectIds = $customer->subscriptions()
+            ->where('status', 'active')
+            ->where('payment_status', 'paid')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->pluck('project_id')
+            ->unique();
+
+        // فقط تصاویر فعالِ گالری در API ارسال می‌شود (کلید images حفظ شده است)
+        $packages = Package::with(['latestVersion', 'activePricingPlans',
+            'images' => fn ($q) => $q->where('is_active', true), 'categoryModel.parent'])
+            // تعداد خریدهای پرداخت‌شدهٔ هر پکیج (چند نفر خریده‌اند) — درخواست کاربر برای API
+            ->withCount(['purchases as purchases_count' => fn ($q) => $q->where('status', PackagePurchase::STATUS_PAID)])
+            ->whereIn('project_id', $projectIds)
+            ->where('status', Package::STATUS_ACTIVE)
+            ->when($request->filled('search'), function ($q) use ($request) {
+                $search = $request->search;
+                $q->where(fn ($sq) => $sq->where('name', 'like', "%{$search}%")
+                    ->orWhere('slug', 'like', "%{$search}%"));
+            })
+            ->when($request->filled('category'), fn ($q) => $q->where('category', $request->category))
+            ->orderByDesc('created_at')
+            ->paginate($perPage, ['*'], 'page', $page);
+
+        // لایسنس‌های فعالِ این مشتری برای پکیج‌های همین صفحه (یک کوئری)
+        $licenses = $this->activeLicensesFor(
+            $customer,
+            $packages->getCollection()->pluck('id')->all()
+        );
+
+        // اشتراک فعالِ طرح‌محور مشتری + نقشه پکیج‌های پوشش‌داده‌شده (یک کوئری)
+        [$coverage, $summarySubscription] = $this->subscriptionCoverage($customer);
+
+        return [
+            'data' => $packages->getCollection()->map(function (Package $package) use ($licenses, $coverage) {
+                $license = $licenses->get($package->id);
+                $covered = $coverage[$package->id] ?? null;
+
+                return $this->appendPurchaseInfo(
+                    $package,
+                    $license,
+                    $covered ? $this->subscriptionInfoFor($covered['subscription'], $package, $license) : null
+                );
+            })->values(),
+            'meta' => [
+                'current_page' => $packages->currentPage(),
+                'last_page' => $packages->lastPage(),
+                'total' => $packages->total(),
+                'per_page' => $packages->perPage(),
+            ],
+            // درگاه‌های فعال — برای نمایش کارت انتخاب درگاه در فروشگاه خریدار
+            'gateways' => $this->presentGateways(),
+            // خلاصه اشتراک فعالِ طرح‌محور (کنار meta)
+            'subscription_summary' => $this->subscriptionSummary($summarySubscription),
+        ];
+
     }
 
     /* ===================================================================
@@ -122,48 +141,62 @@ class ApiPackageController extends Controller
         try {
             $customer = $this->authService->authenticate($request);
 
-            $package = Package::with(['activeVersions', 'activePricingPlans', 'project',
-                'images' => fn ($q) => $q->where('is_active', true), 'categoryModel.parent'])
-                ->withCount(['purchases as purchases_count' => fn ($q) => $q->where('status', PackagePurchase::STATUS_PAID)])
-                ->where('slug', $slug)
-                ->where('status', Package::STATUS_ACTIVE)
-                ->first();
+            // Task 105 — کش جزئیات پکیج برای مشتری (۶۰ ثانیه؛ نسل‌محور)
+            $payload = ApiCache::remember('packages-show', $customer->id, ['slug' => $slug], 60,
+                fn () => $this->showPayload($customer, $slug));
 
-            if (! $package) {
-                return response()->json(['error' => 'پکیج یافت نشد.'], 404);
+            if (isset($payload['error_code'])) {
+                return response()->json(['error' => $payload['error_message']], $payload['error_code']);
             }
 
-            // بررسی دسترسی مشتری به پروژهٔ این پکیج — یا پوششِ پکیج با اشتراکِ
-            // فعالِ طرح‌محور (پیکربندی مؤثرِ مدتِ خریداری‌شده — Task 66)
-            $coveringSubscription = $this->subscriptionService->activeSubscriptionCovering($customer, $package);
-
-            $hasAccess = $coveringSubscription !== null || $customer->subscriptions()
-                ->where('project_id', $package->project_id)
-                ->where('status', 'active')
-                ->where('payment_status', 'paid')
-                ->where(function ($q) {
-                    $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                })
-                ->exists();
-
-            if (! $hasAccess) {
-                return response()->json(['error' => 'دسترسی غیرمجاز.'], 403);
-            }
-
-            // اگر لایسنس فعلی دارد، اطلاعاتش رو برمی‌گردانیم
-            $license = $this->authService->getActiveLicense($customer, $slug);
-
-            // این پکیج با اشتراک فعالِ طرح‌محور مشتری رایگان است؟
-            $subscriptionInfo = $coveringSubscription
-                ? $this->subscriptionInfoFor($coveringSubscription, $package, $license)
-                : null;
-
-            return response()->json([
-                'data' => $this->appendPurchaseInfo($package, $license, $subscriptionInfo),
-            ]);
+            return response()->json(['data' => $payload['data']]);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], exception_status($e, 403));
         }
+    }
+
+    /** ساخت payload جزئیات — در ApiCache::remember صدا زده می‌شود */
+    private function showPayload(Customer $customer, string $slug): array
+    {
+
+        $package = Package::with(['activeVersions', 'activePricingPlans', 'project',
+            'images' => fn ($q) => $q->where('is_active', true), 'categoryModel.parent'])
+            ->withCount(['purchases as purchases_count' => fn ($q) => $q->where('status', PackagePurchase::STATUS_PAID)])
+            ->where('slug', $slug)
+            ->where('status', Package::STATUS_ACTIVE)
+            ->first();
+
+        if (! $package) {
+            return ['error_code' => 404, 'error_message' => 'پکیج یافت نشد.', 'data' => null];
+        }
+
+        // بررسی دسترسی مشتری به پروژهٔ این پکیج — یا پوششِ پکیج با اشتراکِ
+        // فعالِ طرح‌محور (پیکربندی مؤثرِ مدتِ خریداری‌شده — Task 66)
+        $coveringSubscription = $this->subscriptionService->activeSubscriptionCovering($customer, $package);
+
+        $hasAccess = $coveringSubscription !== null || $customer->subscriptions()
+            ->where('project_id', $package->project_id)
+            ->where('status', 'active')
+            ->where('payment_status', 'paid')
+            ->where(function ($q) {
+                $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
+            })
+            ->exists();
+
+        if (! $hasAccess) {
+            return ['error_code' => 403, 'error_message' => 'دسترسی غیرمجاز.', 'data' => null];
+        }
+
+        // اگر لایسنس فعلی دارد، اطلاعاتش رو برمی‌گردانیم
+        $license = $this->authService->getActiveLicense($customer, $slug);
+
+        // این پکیج با اشتراک فعالِ طرح‌محور مشتری رایگان است؟
+        $subscriptionInfo = $coveringSubscription
+            ? $this->subscriptionInfoFor($coveringSubscription, $package, $license)
+            : null;
+
+        return ['data' => $this->appendPurchaseInfo($package, $license, $subscriptionInfo)];
+
     }
 
     /* ===================================================================
@@ -678,6 +711,19 @@ class ApiPackageController extends Controller
                 return response()->json(['error' => 'لایسنس یا اشتراک فعالی برای این پکیج ندارید.'], 403);
             }
 
+            /* Task 105 — کش مانیفست امضاشده (۳۰۰ ثانیه، نسل‌محور):
+             * ساخت مانیفست = خواندن فایل‌ها + امضای سنگین؛ با ۱۰۰۰ فروشگاه فقط
+             * هر ۵ دقیقه یک بار واقعی ساخته می‌شود. احراز/مجوزِ هر مشتری همیشه
+             * قبل از این چک می‌شود؛ ضدتوفانِ ۳۰ ثانیه‌ای هم روی مسیرِ گران باقی است. */
+            $requestedVersion = $request->filled('version') ? (string) $request->version : null;
+
+            $manifestCacheKey = 'api:manifest:'.ApiCache::contentGen().':'.$package->id.':'.($requestedVersion ?: 'latest');
+
+            $cachedManifest = Cache::get($manifestCacheKey);
+            if (is_array($cachedManifest)) {
+                return response()->json($cachedManifest);
+            }
+
             /* ضد-توفان سمت بازار — فروشگاه‌هایی که هنوز backoff سمت خودشان را
              * ندارند (نسخهٔ قدیمی) می‌توانند این endpoint را هر چند ثانیه بزنند؛
              * برای هر مشتری+پکیج حداکثر یک مانیفست در ۳۰ ثانیه. جریان عادی
@@ -699,8 +745,6 @@ class ApiPackageController extends Controller
             // تطبیق نسخه: دقیق ← نرم (فاصله/پیشوند v/بزرگی‌حرف) ← خطای گویا با
             // فهرست نسخه‌های موجود، تا عدم‌تطابق نسخهٔ فروشگاه و بازار فوراً
             // از متن خطا یا لاگ قابل‌تشخیص باشد (قبلاً فقط «یافت نشد» برمی‌گشت).
-            $requestedVersion = $request->filled('version') ? (string) $request->version : null;
-
             $version = $requestedVersion !== null
                 ? $package->versions()->where('version', $requestedVersion)->first()
                 : $package->latestVersion()->first();
@@ -739,6 +783,12 @@ class ApiPackageController extends Controller
             $envelopeService = app(PackageLicenseEnvelopeService::class);
             $signed = $envelopeService->manifestForVersion($package, $version);
 
+            try {
+                Cache::put($manifestCacheKey, $signed, 300);
+            } catch (\Throwable) {
+                // کش در دسترس نیست — پاسخ بدون کش برمی‌گردد
+            }
+
             return response()->json($signed);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], exception_status($e, 500));
@@ -759,37 +809,52 @@ class ApiPackageController extends Controller
         try {
             $customer = $this->authService->authenticate($request);
 
-            $package = Package::where('slug', $slug)
-                ->where('status', Package::STATUS_ACTIVE)
-                ->first();
+            // Task 105 — داغ‌ترین اندپوینت (۱۰۰۰ فروشگاه × چک دوره‌ای):
+            // کوئری «آخرین نسخه» با نسل محتوا کش می‌شود؛ احراز و اعتبارسنجی همیشه زنده می‌ماند.
+            $latestVersion = ApiCache::remember('packages-latest-version', 0, ['slug' => $slug], 120,
+                function () use ($slug) {
+                    $package = Package::query()
+                        ->where('slug', $slug)
+                        ->where('status', Package::STATUS_ACTIVE)
+                        ->with('latestVersion')
+                        ->first();
 
-            if (! $package) {
+                    if (! $package) {
+                        return ['__not_found__' => true];
+                    }
+
+                    return $package->latestVersion?->only([
+                        'version', 'is_mandatory', 'changelog', 'what_added', 'what_changed',
+                        'what_fixed', 'min_php_version', 'min_laravel_version', 'dependencies', 'file_size',
+                    ]) ?? null;
+                });
+
+            if (isset($latestVersion['__not_found__'])) {
                 return response()->json(['error' => 'پکیج یافت نشد.'], 404);
             }
-            $latestVersion = $package->latestVersion()->first();
 
-            if (! $latestVersion) {
+            if ($latestVersion === null) {
                 return response()->json([
                     'has_update' => false,
                     'message' => 'نسخه فعالی موجود نیست.',
                 ]);
             }
 
-            $hasUpdate = version_compare($latestVersion->version, $request->current_version, '>');
+            $hasUpdate = version_compare($latestVersion['version'], $request->current_version, '>');
 
             return response()->json([
                 'has_update' => $hasUpdate,
-                'latest_version' => $latestVersion->version,
+                'latest_version' => $latestVersion['version'],
                 'current_version' => $request->current_version,
-                'is_mandatory' => $hasUpdate && $latestVersion->is_mandatory,
-                'changelog' => $latestVersion->changelog,
-                'what_added' => $latestVersion->what_added,
-                'what_changed' => $latestVersion->what_changed,
-                'what_fixed' => $latestVersion->what_fixed,
-                'min_php_version' => $latestVersion->min_php_version,
-                'min_laravel_version' => $latestVersion->min_laravel_version,
-                'dependencies' => $latestVersion->dependencies,
-                'file_size' => $latestVersion->file_size,
+                'is_mandatory' => $hasUpdate && (bool) $latestVersion['is_mandatory'],
+                'changelog' => $latestVersion['changelog'],
+                'what_added' => $latestVersion['what_added'],
+                'what_changed' => $latestVersion['what_changed'],
+                'what_fixed' => $latestVersion['what_fixed'],
+                'min_php_version' => $latestVersion['min_php_version'],
+                'min_laravel_version' => $latestVersion['min_laravel_version'],
+                'dependencies' => $latestVersion['dependencies'],
+                'file_size' => $latestVersion['file_size'],
             ]);
         } catch (RuntimeException $e) {
             return response()->json(['error' => $e->getMessage()], exception_status($e, 403));

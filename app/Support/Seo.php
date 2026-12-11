@@ -40,6 +40,10 @@ class Seo
         // Task 102 — تگ Google Analytics (شناسهٔ G-/GTM- یا خود تگ script)
         'seo_google_analytics' => '',
 
+        /* ---------- Task 105 — سرعت: کش صفحهٔ کامل صفحات عمومی فروشگاه ---------- */
+        'fpc_enabled' => '1',
+        'fpc_ttl' => '600',
+
         /* ---------- سئوی اختصاصی هر صفحه (خالی = پیش‌فرض هوشمند) ---------- */
         'seo_page_home_title' => '',
         'seo_page_home_desc' => '',

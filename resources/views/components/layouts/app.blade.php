@@ -61,6 +61,7 @@
         [
             'label' => 'اطلاع‌رسانی',
             'items' => [
+                ['route' => 'admin.notifications.index', 'title' => 'نوتیفیکیشن‌ها', 'icon' => 'bell', 'match' => ['admin.notifications*'], 'badge' => auth()->user()?->unreadNotifications()->count() ?? 0],
                 ['route' => 'admin.sms.templates', 'title' => 'قالب‌های پیامک', 'icon' => 'message-square', 'match' => ['admin.sms.templates']],
                 ['route' => 'admin.sms.logs', 'title' => 'لاگ پیامک‌ها', 'icon' => 'send', 'match' => ['admin.sms.logs']],
             ],
@@ -88,6 +89,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    {{-- Task 105 — کلید عمومی VAPID برای فعال‌سازی نوتیفیکیشن سیستمی در مرورگر --}}
+    @if(\App\Services\WebPushService::vapidPublicKey() !== '')
+        <meta name="vapid-public-key" content="{{ \App\Services\WebPushService::vapidPublicKey() }}">
+    @endif
     <title>{{ $pageTitle }} · {{ config('app.name', 'پنل مدیریت') }}</title>
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
@@ -214,6 +219,9 @@
             <h1 class="truncate text-base font-bold text-zinc-800 dark:text-zinc-100 sm:text-lg">{{ $pageTitle }}</h1>
 
             <div class="flex-1"></div>
+
+            {{-- Task 105 — زنگ نوتیفیکیشن‌ها + نوتیفیکیشن سیستمی --}}
+            @livewire('notifications.bell')
 
             {{-- بازدید سایت (فروشگاه) — در تب جدید --}}
             <a href="{{ route('shop.home') }}" target="_blank" rel="noopener"

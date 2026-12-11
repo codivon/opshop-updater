@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\Back\PushSubscriptionController;
 use App\Http\Controllers\CaptchaImageController;
 use App\Http\Controllers\Front\PaymentFormController;
 use App\Http\Controllers\Front\PaymentReturnController;
@@ -255,6 +256,11 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', EnsureAdminRole::cla
     // پروندهٔ کامل مشتری: خریدها/لایسنس‌ها/اشتراک‌ها با نمودار + مدیریت (Task 88)
     Route::get('customers/{customer}', App\Livewire\Customers\Show::class)->name('customers.show');
     Route::get('subscriptions', App\Livewire\Subscriptions\Index::class)->name('subscriptions.index');
+
+    // Task 105 — مرکز نوتیفیکیشن‌ها + اشتراک Web Push سیستمی
+    Route::get('notifications', App\Livewire\Notifications\Index::class)->name('notifications.index');
+    Route::post('notifications/push/subscribe', [PushSubscriptionController::class, 'subscribe'])->name('notifications.push.subscribe');
+    Route::delete('notifications/push/subscribe', [PushSubscriptionController::class, 'unsubscribe'])->name('notifications.push.unsubscribe');
 
     // طرح‌های اشتراک + درخواست‌ها/تأییدها
     Route::get('subscription-plans', App\Livewire\Plans\Index::class)->name('plans.index');

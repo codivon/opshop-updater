@@ -46,3 +46,13 @@ Schedule::command('subscriptions:sync-licenses')->dailyAt('03:15');
 |   * * * * * cd /path/to/project && php artisan schedule:run >> /dev/null 2>&1
 */
 Schedule::command('backups:tick')->everyMinute()->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Task 105 — نوتیف انقضای لایسنس‌ها و اشتراک‌ها به مدیران
+|--------------------------------------------------------------------------
+| هر روز صبح، لایسنس‌های پکیج/قالب و اشتراک‌های فعال که در ۷ روز آینده
+| منقضی می‌شوند به زنگ نوتیف پنل (و نوتیفیکیشن سیستمی مدیران) می‌روند.
+| هر رکورد در هر روز فقط یک بار.
+*/
+Schedule::command('notifications:check-expiry')->dailyAt('08:30');

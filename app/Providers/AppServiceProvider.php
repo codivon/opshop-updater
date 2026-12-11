@@ -2,10 +2,38 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
 use App\Models\Comment;
+use App\Models\ContactMessage;
+use App\Models\Customer;
+use App\Models\Gateway;
+use App\Models\HomeSlide;
 use App\Models\Package;
+use App\Models\PackageImage;
+use App\Models\PackageLicense;
+use App\Models\PackagePricingPlan;
+use App\Models\PackagePurchase;
+use App\Models\PackageVersion;
 use App\Models\Product;
+use App\Models\ProductPurchase;
+use App\Models\ProductVersion;
+use App\Models\Setting;
+use App\Models\Subscription;
+use App\Models\SubscriptionOrder;
+use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionPlanDuration;
 use App\Models\Template;
+use App\Models\TemplateImage;
+use App\Models\TemplateLicense;
+use App\Models\TemplatePurchase;
+use App\Models\TemplateVersion;
+use App\Models\Ticket;
+use App\Models\TicketReply;
+use App\Models\Update;
+use App\Observers\AdminEventObserver;
+use App\Observers\ContentCacheFlushObserver;
+use App\Support\ApiCache;
+use App\Support\Fpc;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
@@ -73,6 +101,48 @@ class AppServiceProvider extends ServiceProvider
             Comment::TYPE_PACKAGE => Package::class,
             Comment::TYPE_TEMPLATE => Template::class,
         ]);
+
+        /* ==================================================================
+         * Task 105 — سیستم نوتیفیکیشن مدیران + کش صفحهٔ کامل + کش API
+         * ================================================================== */
+        try {
+            // ۱) رویدادهای سیستم → نوتیف همهٔ مدیران (خرید/ثبت‌نام/پیام/تیکت/اشتراک)
+            PackagePurchase::observe(AdminEventObserver::class);
+            ProductPurchase::observe(AdminEventObserver::class);
+            TemplatePurchase::observe(AdminEventObserver::class);
+            SubscriptionOrder::observe(AdminEventObserver::class);
+            Subscription::observe(AdminEventObserver::class);
+            Customer::observe(AdminEventObserver::class);
+            ContactMessage::observe(AdminEventObserver::class);
+            Ticket::observe(AdminEventObserver::class);
+            TicketReply::observe(AdminEventObserver::class);
+
+            // ۲) تغییر محتوای فروشگاه → خالی‌کردن کش صفحهٔ کامل + نسل کش API
+            $flushable = [
+                Package::class, PackageVersion::class, PackageImage::class,
+                PackagePricingPlan::class, Product::class, ProductVersion::class,
+                Template::class, TemplateVersion::class, TemplateImage::class,
+                Category::class, HomeSlide::class,
+                SubscriptionPlan::class, SubscriptionPlanDuration::class,
+                Update::class, Comment::class, Gateway::class,
+            ];
+            foreach ($flushable as $modelClass) {
+                $modelClass::observe(ContentCacheFlushObserver::class);
+            }
+
+            // ۳) تغییر تنظیمات (هدر/فوتر/لوگو/GA/…) → کش صفحهٔ کامل هم خالی شود
+            Setting::saved(fn () => Fpc::flushAll());
+            Setting::deleted(fn () => Fpc::flushAll());
+
+            // ۴) تغییر لایسنس‌ها → نسل کش API همان مشتری باطل شود (لیست/جزئیات ۶۰ ثانیه‌ای
+            //    بلافاصله درست شود؛ مهم برای جریان خرید → نصب در همان لحظه)
+            PackageLicense::saved(fn ($l) => ApiCache::bumpCustomer((int) $l->customer_id));
+            PackageLicense::deleted(fn ($l) => ApiCache::bumpCustomer((int) $l->customer_id));
+            TemplateLicense::saved(fn ($l) => ApiCache::bumpCustomer((int) $l->customer_id));
+            TemplateLicense::deleted(fn ($l) => ApiCache::bumpCustomer((int) $l->customer_id));
+        } catch (\Throwable) {
+            // جدول‌ها آماده نیستند (نصب تازه/تست‌های مایگریشن) — نادیده
+        }
 
         // اتصال تنظیمات SMTP پنل به پیکربندی ایمیل در زمان اجرا:
         // فقط وقتی مدیر «استفاده از تنظیمات ایمیل پنل» را روشن کرده و هاست پر باشد.

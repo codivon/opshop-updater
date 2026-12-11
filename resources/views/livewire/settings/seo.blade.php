@@ -124,6 +124,27 @@
             </div>
         </x-card>
 
+        {{-- ==================== سرعت: کش صفحهٔ کامل (Task 105) ==================== --}}
+        <x-card title="سرعت — کش صفحهٔ کامل (Full-Page Cache)" subtitle="صفحات عمومی فروشگاه برای بازدیدکننده‌های مهمان به‌صورت آماده سرو می‌شوند و صفحه در لحظه باز می‌شود.">
+            <div class="space-y-4">
+                <div class="grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-xl bg-zinc-50 p-4 ring-1 ring-zinc-200/60 dark:bg-zinc-800/40 dark:ring-zinc-700/60">
+                        <x-toggle wire:model="form.fpc_enabled" label="کش صفحات عمومی فروشگاه" id="fpc_enabled" />
+                        <p class="mt-2 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
+                            صفحهٔ اصلی، لیست‌ها و تک‌صفحه‌های پکیج/پروژه/قالب + چنج‌لاگ و طرح‌های اشتراک.
+                            هر تغییر محتوا (پکیج، قالب، تنظیمات و…) کش خودکار خالی می‌شود؛ حساب‌های واردشده همیشه نسخهٔ زنده می‌بینند.
+                        </p>
+                    </div>
+                    <div class="rounded-xl bg-zinc-50 p-4 ring-1 ring-zinc-200/60 dark:bg-zinc-800/40 dark:ring-zinc-700/60">
+                        <x-field label="مدت اعتبار کش" for="fpc_ttl">
+                            <x-select id="fpc_ttl" wire:model="form.fpc_ttl" :options="[300 => '۵ دقیقه', 600 => '۱۰ دقیقه', 900 => '۱۵ دقیقه', 1800 => '۳۰ دقیقه', 3600 => '۱ ساعت']" />
+                        </x-field>
+                        <p class="mt-2 text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">برای تغییرات پرتکرار ۵–۱۰ دقیقه کافی است؛ برای سایت‌های پایدار ۳۰ دقیقه یا بیشتر توصیه می‌شود.</p>
+                    </div>
+                </div>
+            </div>
+        </x-card>
+
         {{-- ==================== خزنده‌های هوش مصنوعی ==================== --}}
         <x-card title="خزنده‌های هوش مصنوعی (جستجوی AI)" subtitle="برای رتبه گرفتن در پاسخ‌های هوش مصنوعی (ChatGPT، Perplexity، Claude و...) مجاز بگذارید — در robots.txt اعمال می‌شود.">
             <div class="space-y-4">
