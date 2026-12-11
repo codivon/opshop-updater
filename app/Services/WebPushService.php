@@ -92,17 +92,20 @@ class WebPushService
                 ]), $json, ['TTL' => self::TTL_SECONDS]);
             }
 
-            $expired = [];
+            $expiredHashes = [];
 
             /** @var MessageSentReport $report */
             foreach ($webPush->flush() as $report) {
-                if (! $report->isSuccess() && in_array($report->getResponse()?->getStatusCode(), [404, 410], true)) {
-                    $expired[] = $report->getReason(); // endpoint در گزارش reason است
+                // getReason() پیام وضعیت است («Push service responded with…»)
+                // نه endpoint → endpoint واقعی از getEndpoint() می‌آید و
+                // انقضا با isSubscriptionExpired() (۴۰۴/۴۱۰) تشخیص داده می‌شود.
+                if (! $report->isSuccess() && $report->isSubscriptionExpired()) {
+                    $expiredHashes[] = PushSubscription::hashEndpoint($report->getEndpoint());
                 }
             }
 
-            if ($expired !== []) {
-                PushSubscription::query()->whereIn('endpoint', $expired)->delete();
+            if ($expiredHashes !== []) {
+                PushSubscription::query()->whereIn('endpoint_hash', $expiredHashes)->delete();
             }
         } catch (\Throwable $e) {
             Log::warning('Web push broadcast failed', ['error' => $e->getMessage()]);

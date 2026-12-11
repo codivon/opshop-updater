@@ -37,6 +37,7 @@ use App\Support\Fpc;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -71,6 +72,12 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // محدودیت طول کلید ایندکس MySQL هاست (خطای 1071 — سقف ۱۰۰۰ بایت):
+        // با utf8mb4 هر نویسه ۴ بایت است → VARCHAR(255) = ۱۰۲۰ بایت حتی برای
+        // ایندکس تک‌ستونه از سقف می‌گذرد. مقدار کلاسیک ۱۹۱: تک‌ستون = ۷۶۴ بایت
+        // و ترکیبی با BIGINT = ۷۷۲ بایت — امن روی هاست و MySQL/MariaDB مدرن.
+        Schema::defaultStringLength(191);
+
         // shetabit/multipay v3: درایورهای بانکی مقدار currency را به‌صورت enum IranCurrency
         // می‌خوانند (settings->currency->ratio()). در فایل config رشتهٔ R/T نگه می‌داریم چون
         // «config:cache» با var_export نمی‌تواند enum را serialize کند — اینجا در زمان اجرا تبدیل می‌شود.

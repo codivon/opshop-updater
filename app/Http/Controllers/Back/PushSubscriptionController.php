@@ -10,6 +10,9 @@ use Illuminate\Http\Request;
 /**
  * Task 105 — ثبت/حذف اشتراک Web Push نوتیفیکیشن سیستمی مدیران
  * (فرانت: service worker → pushManager.subscribe → POST اینجا)
+ *
+ * یکتایی/lookup با endpoint_hash (هش sha256) انجام می‌شود؛ ستون endpoint
+ * طول نامحدود (TEXT) دارد و روی هاست با سقف ۱۰۰۰ بایتی کلید، ایندکس‌پذیر نیست.
  */
 class PushSubscriptionController extends Controller
 {
@@ -22,9 +25,10 @@ class PushSubscriptionController extends Controller
         ]);
 
         PushSubscription::query()->updateOrCreate(
-            ['endpoint' => $validated['endpoint']],
+            ['endpoint_hash' => PushSubscription::hashEndpoint($validated['endpoint'])],
             [
                 'user_id' => $request->user()->id,
+                'endpoint' => $validated['endpoint'],
                 'p256dh' => $validated['keys']['p256dh'],
                 'auth' => $validated['keys']['auth'],
                 'user_agent' => substr((string) $request->userAgent(), 0, 300),
@@ -40,7 +44,7 @@ class PushSubscriptionController extends Controller
 
         if ($endpoint !== '') {
             PushSubscription::query()
-                ->where('endpoint', $endpoint)
+                ->where('endpoint_hash', PushSubscription::hashEndpoint($endpoint))
                 ->where('user_id', $request->user()->id)
                 ->delete();
         }

@@ -354,9 +354,11 @@ class AdminNotificationTest extends TestCase
         $this->assertDatabaseHas('push_subscriptions', [
             'user_id' => $this->admin->id,
             'endpoint' => 'https://fcm.googleapis.com/fcm/send/test-endpoint-1',
+            // ایندکس unique کوتاه هاست (سقف ۱۰۰۰ بایت) روی هش sha256 است نه خود endpoint
+            'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/test-endpoint-1'),
         ]);
 
-        // ثبت همان endpoint برای همان مدیر → رکورد تکراری نمی‌سازد
+        // ثبت همان endpoint برای همان مدیر → رکورد تکراری نمی‌سازد (دوباره hash دار)
         $this->postJson(route('admin.notifications.push.subscribe'), [
             'endpoint' => 'https://fcm.googleapis.com/fcm/send/test-endpoint-1',
             'keys' => ['p256dh' => 'key2', 'auth' => 'auth2'],
@@ -369,7 +371,7 @@ class AdminNotificationTest extends TestCase
         ])->assertOk();
 
         $this->assertDatabaseMissing('push_subscriptions', [
-            'endpoint' => 'https://fcm.googleapis.com/fcm/send/test-endpoint-1',
+            'endpoint_hash' => hash('sha256', 'https://fcm.googleapis.com/fcm/send/test-endpoint-1'),
         ]);
     }
 
