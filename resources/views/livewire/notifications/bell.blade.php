@@ -121,7 +121,9 @@
     }
 
     const enableBtn = document.getElementById('enable-push-btn');
-    if (enableBtn && @this->pushReady) {
+    // وضعیت pushReady به‌صورت سمت‌سرور چاپ می‌شود (true/false)؛
+    // استفاده از فلش PHP داخل جاوااسکریپت باعث SyntaxError می‌شود.
+    if (enableBtn && {{ $pushReady ? 'true' : 'false' }}) {
         enableBtn.addEventListener('click', async () => {
             try {
                 if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
