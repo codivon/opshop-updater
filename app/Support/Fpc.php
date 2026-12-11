@@ -22,6 +22,23 @@ class Fpc
 {
     public const HEADER = 'X-FPC';
 
+    /**
+     * لیست سفید داخلی — fallback وقتی کش کانفیگِ هاست کهنه است و کلید fpc.paths
+     * در دسترس نیست (هاست بدون ترمینال؛ تا بعد از git pull کش فوراً کار کند).
+     * همیشه هم‌گام با config/fpc.php نگه داشته شود.
+     */
+    private const DEFAULT_PATHS = [
+        '#^$#',                          // صفحهٔ اصلی
+        '#^shop/packages$#',
+        '#^shop/products$#',
+        '#^shop/templates$#',
+        '#^packages/[a-z0-9-]+$#',       // تک‌صفحهٔ پکیج
+        '#^products/[a-z0-9-]+$#',       // تک‌صفحهٔ پروژه/محصول
+        '#^templates/[a-z0-9-]+$#',      // تک‌صفحهٔ قالب
+        '#^changelog$#',
+        '#^subscriptions$#',             // صفحهٔ طرح‌های اشتراک
+    ];
+
     public static function enabled(): bool
     {
         // در تست‌ها کش خاموش تا نتایج مستقل بمانند — مگر با قلاب صریح (FullPageCacheTest)
@@ -35,12 +52,19 @@ class Fpc
         return $value === null ? (bool) config('fpc.enabled', true) : $value === '1';
     }
 
-    /** آیا این مسیر در لیست سفید کش است؟ (regex از config/fpc.php) */
+    /** آیا این مسیر در لیست سفید کش است؟ (regex از config/fpc.php — با fallback داخلی) */
     public static function isCacheablePath(string $path): bool
     {
         $path = trim($path, '/');
 
-        foreach (config('fpc.paths', []) as $pattern) {
+        // کش کانفیگ کهنه (بدون کلید fpc) → لیست سفید داخلی پیش‌فرض
+        $patterns = config('fpc.paths');
+
+        if (! is_array($patterns) || $patterns === []) {
+            $patterns = self::DEFAULT_PATHS;
+        }
+
+        foreach ($patterns as $pattern) {
             if (preg_match($pattern, $path)) {
                 return true;
             }

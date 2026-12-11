@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\AutoRefreshCaches;
 use App\Http\Middleware\CheckMaintenance;
 use App\Http\Middleware\FullPageCache;
 use App\Http\Middleware\SecurityHeaders;
@@ -19,6 +20,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Task 93 — جداسازی کامل سشن مدیر از سشن فروشگاه/مشتری (کوکی‌های جدا):
         // باید قبل از StartSession اجرا شود تا نام کوکی از ابتدای درخواست درست باشد.
         $middleware->prepend(SeparateAdminSession::class);
+
+        // Task 105c — نوسازی خودکار کش‌های runtime بعد از deploy (هاست بدون ترمینال):
+        // بعد از git pull، اولین درخواست کش کانفیگ کهنه را تشخیص و از نو می‌سازد.
+        $middleware->prepend(AutoRefreshCaches::class);
 
         // Task 85 — امنیت (M9): اعتماد به پروکسی معکوس (سی‌پنل/انجین‌کس/کلاودفلر)
         // تا IP واقعی کاربر در rate-limiter و گاردهای IP درست باشد.

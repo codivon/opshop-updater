@@ -3,6 +3,8 @@
 namespace App\Services;
 
 use App\Models\PushSubscription;
+use App\Models\Setting;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Minishlink\WebPush\MessageSentReport;
 use Minishlink\WebPush\Subscription;
@@ -12,10 +14,15 @@ use Minishlink\WebPush\WebPush;
 /**
  * Task 105 — نوتیفیکیشن سیستمی (Web Push با VAPID)
  * نوتیف‌ها حتی وقتی پنل باز نیست، در نوتیفیکیشن دستگاه (ویندوز/اندروید/iOS)
- * ظاهر می‌شوند؛ کلیدهای VAPID در تنظیمات ذخیره می‌شوند (artisan notifications:vapid).
+ * ظاهر می‌شوند؛ کلیدهای VAPID در تنظیمات ذخیره می‌شوند.
  *
- * نکتهٔ مقاوم‌سازی: اگر کتابخانهٔ web-push روی هاست نصب نشده باشد یا کلیدهای
- * VAPID تنظیم نشده باشند، ارسال سیستمی بی‌صدا رد می‌شود و نوتیف پنل کار می‌کند.
+ * Task 105c — کاربر به ترمینال هاست دسترسی ندارد → کلیدهای VAPID دیگر نیازی به
+ * دستور artisan ندارند: در نخستین استفاده (رندر لایوت پنل / broadcast) اگر کلید
+ * نبود، یک‌بار به‌صورت خودکار ساخته و در جدول settings ذخیره می‌شود. دستور
+ * notifications:vapid همچنان کار می‌کند (برای تعویض دستی کلیدها).
+ *
+ * نکتهٔ مقاوم‌سازی: اگر کتابخانهٔ web-push روی هاست نصب نشده باشد یا ساخت کلید
+ * ناموفق بماند، نوتیف پنل کار می‌کند و push بی‌صدا رد می‌شود.
  */
 class WebPushService
 {
@@ -32,11 +39,15 @@ class WebPushService
 
     public static function vapidPublicKey(): string
     {
+        self::ensureVapidKeys();
+
         return trim((string) setting('push_vapid_public_key', env('VAPID_PUBLIC_KEY', '')));
     }
 
     public static function vapidPrivateKey(): string
     {
+        self::ensureVapidKeys();
+
         return trim((string) setting('push_vapid_private_key', env('VAPID_PRIVATE_KEY', '')));
     }
 
@@ -49,6 +60,63 @@ class WebPushService
     public static function generateKeys(): array
     {
         return VAPID::createVapidKeys(); // ['publicKey' => ..., 'privateKey' => ...]
+    }
+
+    /**
+     * Task 105c — تضمین وجود کلیدهای VAPID بدون دستور ترمینال:
+     * اگر تنظیمات خالی باشد یک‌بار جفت‌کلید ساخته و در settings ذخیره می‌شود.
+     * Public key را برمی‌گرداند ('' یعنی کتابخانه نیست یا ساخت ناموفق ماند).
+     * همیشه best-effort — هرگز جریان اصلی را نمی‌شکند.
+     */
+    public static function ensureVapidKeys(): string
+    {
+        try {
+            $existing = trim((string) setting('push_vapid_public_key', ''));
+
+            if ($existing !== '') {
+                return $existing;
+            }
+
+            if (! class_exists(VAPID::class)) {
+                return '';
+            }
+
+            // کلید env اگر تنظیم شده باشد، اولویت دارد و ساختِ خودکار لازم نیست
+            if (trim((string) env('VAPID_PUBLIC_KEY', '')) !== ''
+                && trim((string) env('VAPID_PRIVATE_KEY', '')) !== '') {
+                return trim((string) env('VAPID_PUBLIC_KEY', ''));
+            }
+
+            // قفل فایلی: جلوگیری از ساخت هم‌زمان دوتایی روی درخواست‌های موازی
+            $lock = Cache::store('file')->lock('vapid:auto-ensure', 15);
+
+            if (! $lock->block(5)) {
+                return ''; // پروسهٔ دیگر در حال ساخت است — درخواست بعدی پیدا می‌کند
+            }
+
+            try {
+                $existing = trim((string) setting('push_vapid_public_key', ''));
+
+                if ($existing !== '') {
+                    return $existing;
+                }
+
+                $keys = self::generateKeys();
+
+                Setting::set('push_vapid_public_key', $keys['publicKey'], 'string', 'seo');
+                Setting::set('push_vapid_private_key', $keys['privateKey'], 'string', 'seo');
+
+                settings_cache_flush();
+
+                return $keys['publicKey'];
+            } finally {
+                $lock->release();
+            }
+        } catch (\Throwable $e) {
+            Log::warning('VAPID auto-ensure failed', ['error' => $e->getMessage()]);
+
+            return '';
+        }
     }
 
     /**

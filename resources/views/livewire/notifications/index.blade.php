@@ -24,8 +24,8 @@
                 <p class="text-sm font-black text-zinc-800 dark:text-zinc-100">نوتیفیکیشن سیستمی (ویندوز / گوشی)</p>
                 @if(! $pushReady)
                     <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">
-                        کلیدهای VAPID هنوز ساخته نشده‌اند — روی سرور اجرا کنید:
-                        <code class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[11px] text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300" dir="ltr">php artisan notifications:vapid</code>
+                        برای نوتیفیکیشن سیستمی، کتابخانهٔ Web Push باید روی هاست موجود باشد (فایل‌های vendor).
+                        کلیدهای VAPID به‌صورت خودکار ساخته می‌شوند — نیازی به دستور ترمینال نیست.
                     </p>
                 @elseif($pushSubscriptions === 0)
                     <p class="mt-1 text-xs leading-5 text-zinc-500 dark:text-zinc-400">

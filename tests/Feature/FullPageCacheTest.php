@@ -160,4 +160,25 @@ class FullPageCacheTest extends TestCase
         $this->get('/packages/'.$package->slug)->assertHeader('X-FPC', 'MISS');
         $this->get('/packages/'.$package->slug)->assertHeader('X-FPC', 'HIT');
     }
+
+    public function test_whitelist_fallback_when_config_cache_is_stale(): void
+    {
+        // Task 105c — شبیه‌سازی هاست بدون ترمینال: کش کانفیگ از قبلِ deploy کهنه است
+        // (کلید fpc.paths در کانفیگ لودشده وجود ندارد) → لیست سفید داخلی fallback می‌شود
+        config()->offsetUnset('fpc.paths');
+
+        $this->assertTrue(Fpc::isCacheablePath(''));
+        $this->assertTrue(Fpc::isCacheablePath('shop/templates'));
+        $this->assertTrue(Fpc::isCacheablePath('templates/some-slug'));
+        $this->assertTrue(Fpc::isCacheablePath('packages/some-slug'));
+        $this->assertTrue(Fpc::isCacheablePath('changelog'));
+        $this->assertTrue(Fpc::isCacheablePath('subscriptions'));
+        $this->assertFalse(Fpc::isCacheablePath('admin/dashboard'));
+        $this->assertFalse(Fpc::isCacheablePath('admin'));
+
+        // حالت آرایهٔ خالی هم همان fallback را می‌گیرد
+        config(['fpc.paths' => []]);
+        $this->assertTrue(Fpc::isCacheablePath('shop/packages'));
+        $this->assertFalse(Fpc::isCacheablePath('admin/notifications'));
+    }
 }

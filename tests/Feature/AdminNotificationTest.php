@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\ProductPurchase;
 use App\Models\Project;
 use App\Models\PushSubscription;
+use App\Models\Setting;
 use App\Models\SubscriptionOrder;
 use App\Models\SubscriptionPlan;
 use App\Models\Template;
@@ -381,5 +382,28 @@ class AdminNotificationTest extends TestCase
         WebPushService::broadcast(['kind' => 'purchase', 'title' => 'تست', 'body' => 'بدون کلید', 'at' => now()->timestamp]);
 
         $this->assertTrue(true);
+    }
+
+    public function test_vapid_keys_generate_automatically_without_terminal(): void
+    {
+        // Task 105c — کاربر به ترمینال هاست دسترسی ندارد؛ کلیدهای VAPID باید
+        // در نخستین استفاده (رندر پنل/broadcast) خودکار ساخته و ذخیره شوند
+        $this->assertSame(0, Setting::query()->where('key', 'push_vapid_public_key')->count());
+
+        $public = WebPushService::ensureVapidKeys();
+
+        $this->assertNotSame('', $public);
+        // کلید VAPID استاندارد base64url است
+        $this->assertMatchesRegularExpression('/^[A-Za-z0-9_-]{40,}$/', $public);
+
+        $this->assertDatabaseHas('settings', ['key' => 'push_vapid_public_key', 'value' => $public]);
+        $this->assertDatabaseHas('settings', ['key' => 'push_vapid_private_key']);
+
+        // فراخوانی دوباره → همان کلید بازگردانده می‌شود (بدون بازسازی/رکورد تکراری)
+        $this->assertSame($public, WebPushService::ensureVapidKeys());
+        $this->assertSame(1, Setting::query()->where('key', 'push_vapid_public_key')->count());
+
+        // پنل با کلید خودکار «آمادهٔ سیستمی» می‌شود
+        $this->assertTrue(WebPushService::available());
     }
 }

@@ -66,8 +66,8 @@
         <div class="border-t border-zinc-100 bg-zinc-50/60 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-800/40">
             @if(!$pushReady)
                 <p class="text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
-                    برای نوتیفیکیشن سیستمی، کلید VAPID لازم است — در سرور اجرا کنید:
-                    <code class="rounded bg-zinc-200/60 px-1 py-0.5 font-mono text-[10px] text-zinc-600 dark:bg-zinc-700 dark:text-zinc-300" dir="ltr">php artisan notifications:vapid</code>
+                    برای نوتیفیکیشن سیستمی، کتابخانهٔ Web Push باید روی هاست موجود باشد (فایل‌های vendor).
+                    کلیدهای VAPID به‌صورت خودکار ساخته می‌شوند — نیازی به دستور ترمینال نیست.
                 </p>
             @else
                 <button type="button" id="enable-push-btn" data-subscribed="{{ $pushSubscribed ? '1' : '0' }}"
