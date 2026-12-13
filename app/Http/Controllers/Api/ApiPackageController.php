@@ -117,7 +117,7 @@ class ApiPackageController extends Controller
                     $license,
                     $covered ? $this->subscriptionInfoFor($covered['subscription'], $package, $license) : null
                 );
-            })->values(),
+            })->values()->all(),
             'meta' => [
                 'current_page' => $packages->currentPage(),
                 'last_page' => $packages->lastPage(),

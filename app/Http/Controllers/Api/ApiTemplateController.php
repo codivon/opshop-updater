@@ -111,7 +111,7 @@ class ApiTemplateController extends Controller
         return [
             'data' => $templates->getCollection()
                 ->map(fn (Template $template) => $this->appendPurchaseInfo($template, $paidPurchaseIds))
-                ->values(),
+                ->values()->all(),
             'meta' => [
                 'current_page' => $templates->currentPage(),
                 'last_page' => $templates->lastPage(),
