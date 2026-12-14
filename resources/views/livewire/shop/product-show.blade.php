@@ -222,7 +222,7 @@
                         <x-icon name="log-in" class="mt-0.5 size-4 shrink-0" />
                         <span>
                             برای خرید و دانلود پروژه، ابتدا باید
-                            <a href="{{ route('shop.login', ['redirect' => url()->current()]) }}" wire:navigate class="font-black underline underline-offset-4">وارد حساب مشتری شوید</a>
+                            <a href="{{ route('shop.login', ['redirect' => url()->current()]) }}" wire:navigate rel="nofollow" class="font-black underline underline-offset-4">وارد حساب مشتری شوید</a>
                             یا ثبت‌نام کنید؛ پس از خرید، پروژه در پنل مشتری (بخش «پروژه‌های من») همیشه در دسترس می‌ماند.
                         </span>
                     </div>

@@ -2,8 +2,11 @@
 
 namespace App\Livewire\Shop;
 
+use App\Models\Package;
 use App\Models\PackageVersion;
+use App\Models\Product;
 use App\Models\ProductVersion;
+use App\Models\Template;
 use App\Models\TemplateVersion;
 use App\Support\Features;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -11,7 +14,6 @@ use Illuminate\Pagination\LengthAwarePaginator as Paginator;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
-use Livewire\Attributes\Title;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -58,17 +60,17 @@ class Changelog extends Component
         }
 
         // صفحه‌بندی دستی روی کالکشن یکپارچه
-        $page     = Paginator::resolveCurrentPage();
-        $perPage  = 15;
-        $total    = $rows->count();
+        $page = Paginator::resolveCurrentPage();
+        $perPage = 15;
+        $total = $rows->count();
 
         return new Paginator(
             $rows->slice(($page - 1) * $perPage, $perPage)->values(),
             $total,
             $page,
             [
-                'path'      => Paginator::resolveCurrentPath(),
-                'pageName'  => 'page',
+                'path' => Paginator::resolveCurrentPath(),
+                'pageName' => 'page',
             ]
         );
     }
@@ -76,7 +78,7 @@ class Changelog extends Component
     public function render()
     {
         return view('livewire.shop.changelog', [
-            'title'   => Features::changelogTitle(),
+            'title' => Features::changelogTitle(),
             'siteName' => Features::siteName(),
         ]);
     }
@@ -88,7 +90,9 @@ class Changelog extends Component
         return PackageVersion::query()
             ->with('package:id,name,slug')
             ->where('status', PackageVersion::STATUS_ACTIVE)
-            ->whereHas('package') // پکیج حذف‌شده را نشان نده
+            // پکیج حذف‌شده یا غیرفعال (پیش‌نویس/بایگانی) را نشان نده —
+            // لینک صفحهٔ پکیجِ غیرفعال در فروشگاه 404 می‌دهد و گوگل آن را «Not found» ثبت می‌کند
+            ->whereHas('package', fn ($q) => $q->where('status', Package::STATUS_ACTIVE))
             ->orderByDesc('release_date')
             ->limit(150)
             ->get()
@@ -111,7 +115,7 @@ class Changelog extends Component
         return ProductVersion::query()
             ->with('product:id,name,slug')
             ->where('status', ProductVersion::STATUS_ACTIVE)
-            ->whereHas('product')
+            ->whereHas('product', fn ($q) => $q->where('status', Product::STATUS_ACTIVE))
             ->orderByDesc('release_date')
             ->limit(150)
             ->get()
@@ -134,7 +138,7 @@ class Changelog extends Component
         return TemplateVersion::query()
             ->with('template:id,name,slug')
             ->where('status', TemplateVersion::STATUS_ACTIVE)
-            ->whereHas('template')
+            ->whereHas('template', fn ($q) => $q->where('status', Template::STATUS_ACTIVE))
             ->orderByDesc('release_date')
             ->limit(150)
             ->get()
@@ -168,16 +172,16 @@ class Changelog extends Component
         ?string $fixed,
     ): array {
         return [
-            'kind'      => $kind,
-            'label'     => $label,
-            'url'       => $url,
-            'version'   => $version,
-            'type'      => $type,
-            'date'      => $date,
+            'kind' => $kind,
+            'label' => $label,
+            'url' => $url,
+            'version' => $version,
+            'type' => $type,
+            'date' => $date,
             'changelog' => trim((string) $changelog),
-            'added'     => trim((string) $added),
-            'changed'   => trim((string) $changed),
-            'fixed'     => trim((string) $fixed),
+            'added' => trim((string) $added),
+            'changed' => trim((string) $changed),
+            'fixed' => trim((string) $fixed),
         ];
     }
 }

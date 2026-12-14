@@ -115,7 +115,7 @@
                 </p>
                 <div class="mt-2.5">
                     {{-- مهمان → ورود مشتری با بازگشت به پروفایل؛ واردشده → مستقیم پروفایل --}}
-                    <a href="{{ route('shop.login', ['redirect' => route('customer.profile')]) }}" wire:navigate>
+                    <a href="{{ route('shop.login', ['redirect' => route('customer.profile')]) }}" wire:navigate rel="nofollow">
                         <x-btn variant="soft" size="sm" icon="message-circle" class="w-full">
                             ارسال تیکت از پنل مشتری
                         </x-btn>

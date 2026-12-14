@@ -80,7 +80,7 @@
                                     <x-btn wire:click="checkMySubscription" icon="search" :loading="true" class="shrink-0">
                                         بررسی اشتراک من
                                     </x-btn>
-                                    <a href="{{ route('shop.login', ['redirect' => url()->current()]) }}" wire:navigate>
+                                    <a href="{{ route('shop.login', ['redirect' => url()->current()]) }}" wire:navigate rel="nofollow">
                                         <x-btn variant="secondary" icon="log-in" class="w-full shrink-0 sm:w-auto">
                                             ورود مشتریان
                                         </x-btn>
