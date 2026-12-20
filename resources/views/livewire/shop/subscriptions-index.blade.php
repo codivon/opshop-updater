@@ -383,8 +383,11 @@
                                     @error('updateCode') <p class="mt-1 text-xs font-bold text-rose-600 dark:text-rose-400">{{ $message }}</p> @enderror
                                 </div>
 
-                                @if(!$checkoutFree)
-                                    <div>
+                                {{-- Task 108 — پایداری فرم: با اعمال کد تخفیف هیچ بلوکی از فرم حذف نمی‌شود.
+                                     درگاه فقط برای طرحِ ذاتاً رایگان (بدون مبلغ پایه) مخفی است؛ با کوپنِ ۱۰۰٪
+                                     درگاه سر جای خود می‌ماند (سرور در مسیر رایگان آن را نادیده می‌گیرد). --}}
+                                @if($pw['base'] > 0)
+                                    <div wire:key="checkout-gateway">
                                         @include('livewire.shop.partials.gateway-picker', ['gateways' => $this->gateways])
                                     </div>
                                 @endif
@@ -393,7 +396,11 @@
                                 @include('livewire.shop.partials.discount-field', ['baseAmount' => $this->effectiveBaseFor($plan)])
 
                                 {{-- جداکنندهٔ کد تخفیف و سؤال امنیتی + کپچا — درخواست کاربر: سؤال امنیتی زیر کد تخفیف --}}
-                                @if(!$checkoutFree && \App\Support\Features::captcha('checkout'))
+                                {{-- Task 108 — فیلد کپچا به «مسیر پرداختِ قبل از کد تخفیف» گره خورده است:
+                                     وقتی طرح/مدت انتخابی مبلغ پایه دارد، کپچا همیشه نمایان می‌ماند —
+                                     حتی وقتی کد تخفیف ۱۰۰٪ کل مبلغ را پوشش می‌دهد (رفتار قبلی که کپچا را
+                                     غیب می‌کرد حذف شد). طرحِ ذاتاً رایگان (مبلغ پایه صفر) اصلاً کپچا ندارد. --}}
+                                @if($pw['base'] > 0 && \App\Support\Features::captcha('checkout'))
                                     <div class="flex items-center gap-3" role="separator" aria-label="جداکنندهٔ کد تخفیف و سؤال امنیتی">
                                         <span class="h-px flex-1 bg-zinc-200 dark:bg-zinc-700"></span>
                                         <span class="flex items-center gap-1.5 text-[11px] font-bold text-zinc-400 dark:text-zinc-500">
@@ -404,7 +411,7 @@
                                     </div>
 
                                     {{-- کپچای فرم پرداخت (ضدربات — درایور از پنل امنیت و امکانات) --}}
-                                    <x-captcha spot="checkout" wireTarget="captcha" name="captcha" refreshWire="refreshCaptcha" />
+                                    <x-captcha spot="checkout" wireTarget="captcha" name="captcha" refreshWire="refreshCaptcha" wire:key="checkout-captcha" />
                                 @endif
 
                                 <div class="flex items-center justify-between gap-2 rounded-xl bg-white p-3 text-sm ring-1 ring-zinc-200/70 dark:bg-zinc-800 dark:ring-zinc-700/50">

@@ -3,11 +3,13 @@
 namespace Tests\Feature;
 
 use App\Livewire\Shop\SubscriptionsIndex;
+use App\Models\DiscountCode;
 use App\Models\Project;
 use App\Models\Setting;
 use App\Models\Subscription;
 use App\Models\SubscriptionOrder;
 use App\Models\SubscriptionPlan;
+use App\Services\CaptchaService;
 use App\Services\SubscriptionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
@@ -235,5 +237,109 @@ class SubscriptionProjectSelectionTest extends TestCase
         $plan = $this->makePlan();
 
         app(SubscriptionService::class)->purchase($customer, $plan, null, null, null, null, 999999);
+    }
+
+    /* -------------------------------------------------------------- */
+    /*  Task 108 — پایداری فرم خرید: کپچا و درگاه با کد تخفیف غیب نمی‌شوند */
+    /* -------------------------------------------------------------- */
+
+    public function test_full_coupon_keeps_captcha_and_gateway_visible(): void
+    {
+        // در setUp کپچا خاموش است — برای این سناریو روشنش می‌کنیم
+        Setting::set('sec_captcha_checkout', '1', 'string', 'security');
+        Cache::forget('setting:sec_captcha_checkout');
+
+        $customer = $this->makeCustomer();
+        $plan = $this->makePlan(['price' => 100000, 'discount_price' => 0]);
+
+        $coupon = $this->makeCoupon([
+            'code' => 'SUBFULL1',
+            'type' => DiscountCode::TYPE_PERCENT,
+            'value' => 100,
+            'applies_subscriptions' => 1,
+            'applies_products' => false,
+        ]);
+
+        $component = Livewire::test(SubscriptionsIndex::class)
+            ->call('setBuying', $plan->slug)
+            ->set('updateCode', $customer->update_code)
+            ->set('discountCode', 'SUBFULL1')
+            ->call('applyDiscount')
+            ->assertSet('appliedCode', 'SUBFULL1');
+
+        // فیلد کپچا با کوپنِ کامل همچنان در فرم است (رفتار قبلی: غیب می‌شد)
+        $component->assertSee('پاسخ را بنویسید', false);
+        // درگاه هم بر سر جای خود می‌ماند (مبلغ پایه > صفر)
+        $component->assertSee('درگاه پرداخت را انتخاب کنید', false);
+        // نوار مبلغ، رایگان بودن را نشان می‌دهد
+        $component->assertSee('رایگان با کد تخفیف', false);
+        // کد کوپن در گزارش‌ها
+        $this->assertSame($coupon->id, DiscountCode::where('code', 'SUBFULL1')->first()->id);
+    }
+
+    public function test_buy_with_paid_base_requires_captcha_even_with_full_coupon(): void
+    {
+        // در setUp کپچا خاموش است — برای این سناریو روشنش می‌کنیم
+        Setting::set('sec_captcha_checkout', '1', 'string', 'security');
+        Cache::forget('setting:sec_captcha_checkout');
+
+        $customer = $this->makeCustomer();
+        $plan = $this->makePlan(['price' => 100000, 'discount_price' => 0]);
+
+        $this->makeCoupon([
+            'code' => 'SUBFULL2',
+            'type' => DiscountCode::TYPE_PERCENT,
+            'value' => 100,
+            'applies_subscriptions' => 1,
+            'applies_products' => false,
+        ]);
+
+        Livewire::test(SubscriptionsIndex::class)
+            ->call('setBuying', $plan->slug)
+            ->set('updateCode', $customer->update_code)
+            ->set('discountCode', 'SUBFULL2')
+            ->call('applyDiscount')
+            ->set('captcha', '') // پاسخی وارد نشده
+            ->call('buy')
+            ->assertHasErrors(['captcha']);
+
+        $this->assertSame(0, SubscriptionOrder::where('customer_id', $customer->id)->count());
+    }
+
+    public function test_buy_with_full_coupon_and_captcha_answer_redirects_free(): void
+    {
+        $customer = $this->makeCustomer();
+        $plan = $this->makePlan(['price' => 100000, 'discount_price' => 0]);
+
+        $coupon = $this->makeCoupon([
+            'code' => 'SUBFULL3',
+            'type' => DiscountCode::TYPE_PERCENT,
+            'value' => 100,
+            'applies_subscriptions' => 1,
+            'applies_products' => false,
+        ]);
+
+        Setting::set('sec_captcha_min_seconds', '0', 'string', 'security');
+        Cache::forget('setting:sec_captcha_min_seconds');
+
+        $component = Livewire::test(SubscriptionsIndex::class)
+            ->call('setBuying', $plan->slug)
+            ->set('updateCode', $customer->update_code)
+            ->set('discountCode', 'SUBFULL3')
+            ->call('applyDiscount');
+
+        // پاسخ را بعد از ساخت کامپوننت می‌خوانیم چون mount() سؤال تازه می‌سازد
+        $answer = (string) session(CaptchaService::SESSION_ANSWER);
+
+        $component
+            ->set('captcha', $answer)
+            ->call('buy')
+            ->assertRedirect();
+
+        $order = SubscriptionOrder::where('customer_id', $customer->id)->latest('id')->first();
+        $this->assertNotNull($order);
+        $this->assertSame(0, (int) $order->final_amount);
+        $this->assertSame($coupon->id, $order->discount_code_id);
+        $this->assertSame(1, $coupon->fresh()->used_count);
     }
 }

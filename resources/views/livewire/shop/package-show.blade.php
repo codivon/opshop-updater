@@ -361,7 +361,9 @@
                 @endif
 
                 {{-- gateway --}}
-                @if(!$effectiveFree && !$this->isCoveredBySubscription)
+                {{-- Task 108 — پایداری فرم: درگاه بر اساس مسیرِ پایه (قبل از کد تخفیف) دیده می‌شود؛
+                     با کوپنِ ۱۰۰٪ هیچ بلوکی از فرم حذف نمی‌شود و سرور در مسیر رایگان درگاه را نادیده می‌گیرد. --}}
+                @if(!$this->isFreeRoute && !$this->isCoveredBySubscription)
                     @if($this->gateways->isNotEmpty())
                         @include('livewire.shop.partials.gateway-picker', ['gateways' => $this->gateways])
                     @else
@@ -392,9 +394,13 @@
                     </x-field>
                 @endif
 
-                {{-- کپچای فرم پرداخت (ضدربات — فقط برای خریدِ واقعی، نه دریافت رایگان/اشتراک) --}}
-                @if(!$effectiveFree && !$this->isCoveredBySubscription && \App\Support\Features::captcha('checkout'))
-                    <x-captcha spot="checkout" wireTarget="captcha" name="captcha" refreshWire="refreshCaptcha" />
+                {{-- کپچای فرم پرداخت (ضدربات) --}}
+                {{-- Task 108 — کپچا به «مسیر پرداختِ قبل از کد تخفیف» گره خورده است: وقتی
+                     پکیج/طرح انتخابی مبلغ پایه دارد، کپچا همیشه نمایان می‌ماند — حتی وقتی
+                     کد تخفیف ۱۰۰٪ کل مبلغ را پوشش می‌دهد (رفتار قبلی که کپچا را غیب می‌کرد
+                     حذف شد). تنها استثنا: پکیج/طرح ذاتاً رایگان و دریافت با اشتراک فعال. --}}
+                @if(!$this->isFreeRoute && !$this->isCoveredBySubscription && \App\Support\Features::captcha('checkout'))
+                    <x-captcha spot="checkout" wireTarget="captcha" name="captcha" refreshWire="refreshCaptcha" wire:key="checkout-captcha" />
                 @endif
 
                 {{-- buy button --}}
