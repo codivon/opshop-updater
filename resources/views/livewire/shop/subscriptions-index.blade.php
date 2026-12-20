@@ -62,7 +62,9 @@
             <div class="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
                 @foreach($this->plans as $plan)
                     @php($myOrder = $this->myOrders->get($plan->id))
+                    @php($expiredOrder = $this->expiredOrders->get($plan->id))
                     @php($renewalNotice = $this->renewalNotices->get($plan->id))
+                    @php($inRenewalWindow = $renewalNotice !== null && $renewalNotice['state'] === 'window')
                     @php($durOpt = $this->displayDurationFor($plan))
                     @php($durOpts = $plan->durationOptions())
                     @php($hasDurs = $durOpts->isNotEmpty())
@@ -265,8 +267,10 @@
                                 @endif
                             @endif
 
-                            {{-- already purchased state --}}
-                            @if($myOrder)
+                            {{-- already purchased state — فقط وقتی وضعیت جاری است؛
+                                 سفارش تأییدشده با اشتراک منقضی اینجا نمایش داده نمی‌شود تا خرید مجدد آزاد بماند؛
+                                 در پنجرهٔ ۵ روزهٔ تمدید، بنر سبز وضعیت + دکمهٔ خرید جای بنر «فعال شده» را می‌گیرد. --}}
+                            @if($myOrder && ! ($myOrder->admin_status === 'approved' && $inRenewalWindow))
                                 <div class="rounded-xl p-3 text-xs font-bold ring-1 {{ $myOrder->admin_status === 'approved' ? 'bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-400 dark:ring-emerald-400/20' : ($myOrder->admin_status === 'rejected' ? 'bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-400 dark:ring-rose-400/20' : 'bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-400/20') }}">
                                     @if($myOrder->admin_status === 'approved')
                                         <span class="flex items-center gap-1.5"><x-icon name="badge-check" class="size-4" /> این طرح برای شما فعال شده است.</span>
@@ -276,10 +280,15 @@
                                         <span class="flex items-center gap-1.5"><x-icon name="hourglass" class="size-4" /> درخواست شما در انتظار تأیید مدیر است.</span>
                                     @endif
                                 </div>
+                            @elseif($expiredOrder && ! $myOrder && ! $renewalNotice)
+                                {{-- اشتراک قبلی منقضی شده — یادداشت خنثی؛ دکمهٔ خرید آزاد است --}}
+                                <div class="rounded-xl bg-zinc-50 p-3 text-xs font-bold text-zinc-500 ring-1 ring-zinc-200 dark:bg-zinc-800/60 dark:text-zinc-400 dark:ring-zinc-700">
+                                    <span class="flex items-center gap-1.5"><x-icon name="clock" class="size-4" /> اشتراک قبلی شما در این طرح منقضی شده است؛ می‌توانید دوباره خریداری کنید.</span>
+                                </div>
                             @endif
 
                             <div class="mt-auto pt-2">
-                                @if($myOrder && $myOrder->admin_status !== 'rejected')
+                                @if($myOrder && $myOrder->admin_status !== 'rejected' && ! ($myOrder->admin_status === 'approved' && $inRenewalWindow))
                                     <x-btn variant="secondary" class="w-full" disabled>
                                         {{ $myOrder->admin_status === 'approved' ? 'فعال شده' : 'در انتظار تأیید مدیر' }}
                                     </x-btn>

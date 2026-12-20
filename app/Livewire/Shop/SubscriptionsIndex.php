@@ -10,12 +10,14 @@ use App\Models\DiscountCode;
 use App\Models\Gateway;
 use App\Models\Package;
 use App\Models\Project;
+use App\Models\Subscription;
 use App\Models\SubscriptionOrder;
 use App\Models\SubscriptionPlan;
 use App\Models\SubscriptionPlanDuration;
 use App\Services\DiscountService;
 use App\Services\RenewalService;
 use App\Services\SubscriptionService;
+use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -226,9 +228,15 @@ class SubscriptionsIndex extends Component
             ->get(['id', 'name']);
     }
 
-    /** وضعیت سفارش‌های این مشتری برای هر طرح (یک‌بارمصرف/قبلاً خریداری) */
-    #[Computed]
-    public function myOrders()
+    /**
+     * سفارش‌های پرداخت‌شده/تعیین‌تکلیف‌شدهٔ مشتری برای همهٔ طرح‌ها — پایهٔ مشترک
+     * myOrders و expiredOrders.
+     *
+     * Task 92 — فقط سفارش‌هایی که پرداختشان کامل شده یا وضعیت مدیریتی دارند؛
+     * سفارشِ بی‌پاسخِ ناتمام از درگاه (status=pending) هیچ حالتی روی کارت نمی‌گذارد
+     * (بازگشت/لغو از درگاه = پرداخت موفق نبوده).
+     */
+    protected function customerPlanOrders(): Collection
     {
         $code = trim($this->updateCode);
 
@@ -242,9 +250,6 @@ class SubscriptionsIndex extends Component
             return collect();
         }
 
-        // Task 92 — فقط سفارش‌هایی «در انتظار تأیید مدیر» دیده می‌شوند که پرداختشان کامل شده؛
-        // سفارشِ بی‌پاسخِ ناتمام از درگاه (status=pending) نباید خرید مجدد را قفل کند
-        // (بازگشت/لغو از درگاه = پرداخت موفق نبوده → پیام «در انتظار تأیید مدیر» غلط است)
         return SubscriptionOrder::query()
             ->where('customer_id', $customer->id)
             ->whereIn('admin_status', [SubscriptionOrder::ADMIN_STATUS_PENDING, SubscriptionOrder::ADMIN_STATUS_APPROVED, SubscriptionOrder::ADMIN_STATUS_REJECTED])
@@ -252,7 +257,71 @@ class SubscriptionsIndex extends Component
                 $q->where('status', SubscriptionOrder::STATUS_PAID)
                     ->orWhereIn('admin_status', [SubscriptionOrder::ADMIN_STATUS_APPROVED, SubscriptionOrder::ADMIN_STATUS_REJECTED]);
             })
-            ->get()
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * آیا اشتراکِ پیوسته به این سفارش هنوز زنده است؟ (فعالِ جاری یا رزروشدهٔ در انتظار)
+     * اشتراک منقضی (status=active اما expires_at گذشته) «زنده» نیست — هم‌سو با
+     * RenewalService::findActivePlanSubscription که انقضا را در قضاوت خرید مجدد نادیده می‌گیرد.
+     */
+    protected function subscriptionStillAlive(?Subscription $subscription): bool
+    {
+        if (! $subscription) {
+            return false;
+        }
+
+        if ($subscription->status === Subscription::STATUS_RESERVED) {
+            return true;
+        }
+
+        $expiresAt = $subscription->effective_expires_at;
+
+        return $subscription->status === 'active'
+            && ($expiresAt === null || $expiresAt->isFuture());
+    }
+
+    /**
+     * وضعیت سفارش‌های این مشتری برای هر طرح (بنر کارت + قفل دکمهٔ خرید) —
+     * فقط سفارش‌هایی که هنوز «وضعیت جاری» دارند نگه داشته می‌شوند:
+     *  - در انتظار تأیید مدیر
+     *  - رد شده (بنر دلیل رد؛ دکمهٔ خرید آزاد می‌ماند)
+     *  - تأییدشده با اشتراکِ هنوز زنده (فعالِ جاری یا رزروشده)
+     *
+     * سفارشِ تأییدشده‌ای که اشتراکش منقضی شده حذف می‌شود تا بنر «این طرح برای شما
+     * فعال شده است» و دکمهٔ قفل، خرید مجددِ طرح منقضی‌شده را مسدود نکند.
+     */
+    #[Computed]
+    public function myOrders(): Collection
+    {
+        return $this->customerPlanOrders()
+            ->filter(function (SubscriptionOrder $order) {
+                if ($order->admin_status === SubscriptionOrder::ADMIN_STATUS_APPROVED) {
+                    return $this->subscriptionStillAlive($order->subscription);
+                }
+
+                // pending / rejected → بنر وضعیت دارند
+                return true;
+            })
+            ->keyBy('subscription_plan_id');
+    }
+
+    /**
+     * سفارش‌های تأییدشده‌ای که اشتراکشان منقضی شده — فقط برای یادداشت خنثیِ
+     * «اشتراک قبلی منقضی شده» روی کارت، بدون هیچ قفلی روی دکمهٔ خرید.
+     */
+    #[Computed]
+    public function expiredOrders(): Collection
+    {
+        return $this->customerPlanOrders()
+            ->filter(function (SubscriptionOrder $order) {
+                if ($order->admin_status !== SubscriptionOrder::ADMIN_STATUS_APPROVED) {
+                    return false;
+                }
+
+                return ! $this->subscriptionStillAlive($order->subscription);
+            })
             ->keyBy('subscription_plan_id');
     }
 
@@ -416,11 +485,6 @@ class SubscriptionsIndex extends Component
             'updateCode.required' => 'کد آپدیت الزامی است.',
         ]);
 
-        // ---- کپچای فرم پرداخت (ضدربات) ----
-        if (! $this->verifyPaymentCaptcha()) {
-            return;
-        }
-
         $plan = SubscriptionPlan::active()->where('slug', trim($this->buyingSlug))->first();
 
         if (! $plan) {
@@ -491,6 +555,7 @@ class SubscriptionsIndex extends Component
         // ---- کد تخفیف (راستی‌آزمایی مجدد سمت سرور) ----
         $coupon = null;
         $base = $effectiveFinal;
+        $couponFinal = $effectiveFinal; // مبلغ نهایی پس از کد تخفیف (بدون کد معتبر = خود مبلغ)
 
         if ($base > 0) {
             $couponResult = $discountService->resolve(
@@ -507,11 +572,20 @@ class SubscriptionsIndex extends Component
             }
 
             $coupon = $couponResult['code'];
+            $couponFinal = (int) $couponResult['final'];
+        }
+
+        // ---- کپچای فرم پرداخت (ضدربات) — فقط مسیر پرداختِ واقعی ----
+        // وقتی کد تخفیف کل مبلغ را پوشش می‌دهد فرم رایگان است و فیلد کپچا در ویو
+        // مخفی می‌شود؛ راستی‌آزمایی فقط برای مسیر پرداخت لازم است
+        // (هم‌سو با package-show / template-show / product-show).
+        if ($couponFinal > 0 && ! $this->verifyPaymentCaptcha()) {
+            return;
         }
 
         // ---- گارد IP ایران: پرداخت فقط از IP ایران (ضد فیلترشکن/VPN) ----
-        // فقط مسیر انتقال به درگاه؛ درخواست رایگانِ در انتظار تأیید مدیر باز می‌ماند
-        if ($effectiveFinal > 0 && ! $this->ensurePaymentIpAllowed()) {
+        // فقط مسیر انتقال به درگاه؛ درخواست رایگان (طرح رایگان یا کوپنِ کامل) باز می‌ماند
+        if ($couponFinal > 0 && ! $this->ensurePaymentIpAllowed()) {
             return;
         }
 
